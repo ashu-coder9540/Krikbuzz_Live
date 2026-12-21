@@ -482,9 +482,9 @@ before being committed.
 - MERN Stack and Java Developer
 - Interested in AI-powered applications and system design
 
-GitHub: https://github.com/YOUR_USERNAME
+GitHub: https://github.com/ashu-coder9540
 
-LinkedIn: YOUR_LINKEDIN_PROFILE_URL
+LinkedIn: https://www.linkedin.com/in/ashutosh-datascience/
 
 ---
 
