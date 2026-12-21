@@ -1,0 +1,89 @@
+
+# ==============================
+# Node.js Dependencies
+# ==============================
+node_modules/
+.pnpm-store/
+.npm/
+
+# ==============================
+# Environment Variables & Secrets
+# ==============================
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+*.pem
+*.key
+
+# ==============================
+# Build Outputs
+# ==============================
+dist/
+build/
+out/
+.next/
+.vite/
+.cache/
+*.tsbuildinfo
+
+# ==============================
+# Logs
+# ==============================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ==============================
+# Testing & Coverage
+# ==============================
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+
+# ==============================
+# IDE & Editor Files
+# ==============================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ==============================
+# Operating System Files
+# ==============================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ==============================
+# Deployment Files
+# ==============================
+.vercel/
+.netlify/
+
+# ==============================
+# Temporary Files
+# ==============================
+tmp/
+temp/
+*.tmp
+
+# ==============================
+# Local Database Files
+# ==============================
+*.sqlite
+*.sqlite3
+*.db
+dump/
+
+# ==============================
+# Runtime Files
+# ==============================
+*.pid
+*.pid.lock

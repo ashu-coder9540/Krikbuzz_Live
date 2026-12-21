@@ -1,0 +1,730 @@
+
+# Krikbuzz Live - Six-Day Development Roadmap
+
+## 1. Project Information
+
+Project: Krikbuzz Live
+Developer: Ashutosh Kumar
+Project Type: AI Full Stack Development
+Development Duration: 6 Days
+Start Date: 21 December 2026
+Target Completion: 26 December 2026
+Development Tool: VS Code + GitHub Copilot
+
+## 2. Development Strategy
+
+Follow an AI-assisted, module-by-module development approach.
+
+- 70% practical implementation.
+- 20% concept learning and code understanding.
+- 10% testing and revision.
+
+Use GitHub Copilot Agent mode for implementation.
+
+Use Ask mode for understanding generated code.
+
+Use Plan mode, when available, for complex architecture.
+
+Do not generate the entire application in one request.
+
+Complete, test and commit each module before proceeding.
+
+Verify the original challenge requirements before coding.
+
+## 3. Progress Overview
+
+| Day | Module | Target Progress | Status |
+|-----|--------|-----------------|--------|
+| 1 | Setup and Authentication | 15% | Pending |
+| 2 | Cricket Match Engine | 35% | Pending |
+| 3 | Real-Time Match Centre | 55% | Pending |
+| 4 | Predictions and Chat | 75% | Pending |
+| 5 | AI Integration and UI | 90% | Pending |
+| 6 | Testing and Deployment | 100% | Pending |
+
+Progress percentages are planning targets, not measured
+completion.
+
+---
+
+# Day 1 - Project Setup and Authentication
+
+Date: 21 December 2026
+Estimated Time: 6-7 Hours
+
+## Session 1 - Planning and Setup
+
+- [ ] Read original problem statement.
+- [ ] Verify mandatory requirements and API contracts.
+- [ ] Create GitHub repository.
+- [ ] Initialize local Git repository.
+- [ ] Create project documentation.
+- [ ] Configure GitHub Copilot instructions.
+- [ ] Initialize React + TypeScript + Vite.
+- [ ] Configure Tailwind CSS.
+- [ ] Install frontend dependencies.
+
+## Session 2 - Backend Setup
+
+- [ ] Initialize Node.js backend.
+- [ ] Configure Express and TypeScript.
+- [ ] Install backend dependencies.
+- [ ] Create MVC and service-layer folder structure.
+- [ ] Configure environment variables.
+- [ ] Configure MongoDB Atlas.
+- [ ] Implement database connection.
+- [ ] Configure CORS.
+- [ ] Implement centralized error handling.
+- [ ] Create health-check endpoint.
+
+## Session 3 - Authentication
+
+- [ ] Create User model.
+- [ ] Implement registration API.
+- [ ] Implement login API.
+- [ ] Implement bcrypt password hashing.
+- [ ] Implement JWT authentication.
+- [ ] Implement authentication middleware.
+- [ ] Implement role-based authorization.
+- [ ] Create login page.
+- [ ] Create registration page.
+- [ ] Create authentication context.
+- [ ] Implement protected frontend routes.
+
+## Testing
+
+- [ ] Test backend health endpoint.
+- [ ] Verify MongoDB connection.
+- [ ] Test registration.
+- [ ] Test duplicate email rejection.
+- [ ] Test login.
+- [ ] Test invalid credentials.
+- [ ] Test protected routes.
+- [ ] Test admin authorization.
+- [ ] Run TypeScript checks.
+
+## Copilot Prompt
+
+Read requirements.md, roadmap.md and copilot-instructions.md.
+
+Implement Day 1 only.
+
+First inspect the repository and present an implementation
+plan. Build the frontend and backend setup, database
+connection, authentication and authorization.
+
+Implement one session at a time.
+
+Run relevant tests and explain changed files.
+
+Do not implement the cricket simulator yet.
+
+## Expected Deliverable
+
+Working frontend, backend, database connection and
+authentication system.
+
+## Git Commit
+
+feat: initialize project and authentication
+
+---
+
+# Day 2 - Cricket Match Engine and REST APIs
+
+Date: 22 December 2026
+Estimated Time: 7-8 Hours
+
+## Session 1 - Database Models
+
+- [ ] Create Team model.
+- [ ] Create Player model.
+- [ ] Create Match model.
+- [ ] Create BallEvent model.
+- [ ] Define TypeScript interfaces.
+- [ ] Add database indexes.
+- [ ] Create sample cricket teams.
+- [ ] Create seed script.
+
+## Session 2 - Cricket Simulation
+
+- [ ] Implement match creation.
+- [ ] Implement match initialization.
+- [ ] Implement configurable ball generation.
+- [ ] Implement runs and wickets.
+- [ ] Implement wides and no-balls.
+- [ ] Implement legal delivery counting.
+- [ ] Implement strike rotation.
+- [ ] Implement over completion.
+- [ ] Implement innings completion.
+- [ ] Implement target chasing.
+- [ ] Implement match result calculation.
+- [ ] Implement start, pause and stop controls.
+- [ ] Prevent duplicate active simulators.
+
+## Session 3 - REST APIs
+
+- [ ] Implement match listing API.
+- [ ] Implement match details API.
+- [ ] Implement match creation API.
+- [ ] Implement simulator control APIs.
+- [ ] Implement ball history API.
+- [ ] Implement scorecard API.
+- [ ] Implement event sequence numbers.
+- [ ] Persist events before publishing.
+- [ ] Validate API request payloads.
+
+## Testing
+
+- [ ] Test match creation.
+- [ ] Test scoring logic.
+- [ ] Test legal and illegal deliveries.
+- [ ] Test innings transitions.
+- [ ] Test target chasing.
+- [ ] Test match completion.
+- [ ] Test duplicate simulator prevention.
+- [ ] Test event persistence.
+- [ ] Write deterministic scoring unit tests.
+
+## Copilot Prompt
+
+Inspect the existing codebase and verified requirements.
+
+Implement Day 2 only.
+
+Create cricket database models, a configurable match
+simulation engine and required REST APIs.
+
+Keep cricket business logic independent of HTTP controllers.
+
+Handle cricket scoring rules, unique event sequences,
+persistent events and match completion correctly.
+
+Write deterministic tests for cricket scoring.
+
+Explain the match engine in simple Hinglish.
+
+## Expected Deliverable
+
+A backend capable of simulating a complete cricket match
+with correct scoring and persistent ball events.
+
+## Git Commit
+
+feat: implement cricket match engine and REST APIs
+
+---
+
+# Day 3 - Real-Time Match Centre
+
+Date: 23 December 2026
+Estimated Time: 7-8 Hours
+
+## Session 1 - Socket.IO Backend
+
+- [ ] Configure Socket.IO server.
+- [ ] Implement socket authentication.
+- [ ] Implement match-specific rooms.
+- [ ] Implement room join and leave.
+- [ ] Broadcast match state.
+- [ ] Broadcast persisted ball events.
+- [ ] Broadcast score updates.
+- [ ] Implement sequence-based event recovery.
+- [ ] Handle socket disconnections.
+- [ ] Validate socket payloads.
+
+## Session 2 - Frontend Dashboard
+
+- [ ] Configure Socket.IO client.
+- [ ] Create reusable socket hooks.
+- [ ] Create homepage.
+- [ ] Create match listing page.
+- [ ] Create match cards.
+- [ ] Create live match page.
+- [ ] Create scorecard component.
+- [ ] Create recent deliveries component.
+- [ ] Create commentary feed.
+- [ ] Display batting and bowling statistics.
+- [ ] Display current and required run rates.
+
+## Session 3 - Real-Time Integration
+
+- [ ] Connect frontend with match APIs.
+- [ ] Subscribe to live match events.
+- [ ] Update scores without refreshing.
+- [ ] Implement automatic reconnection.
+- [ ] Recover missed events.
+- [ ] Prevent duplicate event application.
+- [ ] Clean up socket listeners.
+- [ ] Display connection status.
+- [ ] Add loading and error states.
+
+## Testing
+
+- [ ] Open multiple browser tabs.
+- [ ] Verify consistent live scores.
+- [ ] Test separate match rooms.
+- [ ] Disconnect and reconnect a client.
+- [ ] Verify missed-event recovery.
+- [ ] Verify duplicate event prevention.
+- [ ] Test frontend production build.
+
+## Copilot Prompt
+
+Inspect the existing match engine and frontend.
+
+Implement Day 3 only.
+
+Integrate Socket.IO with authenticated match-specific rooms.
+
+Create a responsive live match dashboard with scorecards,
+recent deliveries and ball-by-ball commentary.
+
+Implement reconnect recovery using event sequence numbers.
+
+Prevent duplicate listeners and duplicate event processing.
+
+Test multiple simultaneous browser clients.
+
+## Expected Deliverable
+
+A working live cricket match centre that updates
+automatically across multiple connected clients.
+
+## Git Commit
+
+feat: implement real-time cricket match centre
+
+---
+
+# Day 4 - Predictions, Leaderboard and Fan Chat
+
+Date: 24 December 2026
+Estimated Time: 7-8 Hours
+
+## Session 1 - Prediction Backend
+
+- [ ] Create Prediction model.
+- [ ] Define verified prediction options.
+- [ ] Configure prediction scoring rules.
+- [ ] Implement prediction windows.
+- [ ] Implement server-side lock deadlines.
+- [ ] Implement prediction submission.
+- [ ] Prevent duplicate predictions.
+- [ ] Reject late predictions.
+- [ ] Implement prediction settlement.
+- [ ] Implement atomic points calculation.
+- [ ] Prevent double settlement.
+- [ ] Implement prediction history API.
+
+## Session 2 - Prediction UI and Leaderboard
+
+- [ ] Create prediction card.
+- [ ] Create countdown timer.
+- [ ] Display prediction options.
+- [ ] Display locked prediction state.
+- [ ] Display prediction result.
+- [ ] Implement leaderboard calculation.
+- [ ] Create leaderboard API.
+- [ ] Create leaderboard UI.
+- [ ] Implement real-time leaderboard updates.
+
+## Session 3 - Fan Chat
+
+- [ ] Create Message model.
+- [ ] Implement match-specific chat rooms.
+- [ ] Implement message submission.
+- [ ] Persist chat messages.
+- [ ] Implement chat history.
+- [ ] Create chat interface.
+- [ ] Display usernames and timestamps.
+- [ ] Implement message validation.
+- [ ] Implement rate limiting.
+- [ ] Implement required chat moderation.
+- [ ] Broadcast messages in real time.
+
+## Testing
+
+- [ ] Test valid prediction submission.
+- [ ] Test duplicate prediction rejection.
+- [ ] Test late prediction rejection.
+- [ ] Test concurrent prediction requests.
+- [ ] Test repeated settlement.
+- [ ] Verify leaderboard accuracy.
+- [ ] Test chat across multiple clients.
+- [ ] Test chat rate limiting.
+- [ ] Test match room isolation.
+
+## Copilot Prompt
+
+Inspect existing match simulation and Socket.IO code.
+
+Implement Day 4 only.
+
+Build the prediction system, leaderboard and live fan chat.
+
+Enforce prediction deadlines on the server.
+
+Use database constraints and atomic operations to prevent
+duplicate submissions and duplicate point awards.
+
+Implement persistent chat, validation, rate limiting
+and required moderation.
+
+Write concurrency and integration tests.
+
+## Expected Deliverable
+
+A complete interactive fan engagement system with
+predictions, leaderboard and real-time chat.
+
+## Git Commit
+
+feat: implement predictions leaderboard and fan chat
+
+---
+
+# Day 5 - AI Integration and UI Improvements
+
+Date: 25 December 2026
+Estimated Time: 7-8 Hours
+
+## Session 1 - AI Backend
+
+- [ ] Configure Gemini API credentials.
+- [ ] Install appropriate Gemini SDK.
+- [ ] Create reusable AI service.
+- [ ] Create structured match context builder.
+- [ ] Implement AI commentary.
+- [ ] Implement AI match summaries.
+- [ ] Implement Ask Match AI.
+- [ ] Implement AI request validation.
+- [ ] Implement grounding instructions.
+- [ ] Implement request timeouts.
+- [ ] Implement caching.
+- [ ] Implement fallback responses.
+- [ ] Prevent AI failures from blocking live scoring.
+
+## Session 2 - AI Frontend
+
+- [ ] Create AI commentary component.
+- [ ] Create AI summary card.
+- [ ] Create Ask Match AI interface.
+- [ ] Display AI loading states.
+- [ ] Display AI error states.
+- [ ] Connect AI endpoints.
+- [ ] Add example questions.
+- [ ] Clearly distinguish AI-generated content.
+
+## Session 3 - UI and Analytics
+
+- [ ] Improve navigation.
+- [ ] Improve scorecard design.
+- [ ] Add responsive dashboard layout.
+- [ ] Add mobile-friendly tabs.
+- [ ] Improve prediction interface.
+- [ ] Improve chat interface.
+- [ ] Add required analytics.
+- [ ] Add run rate charts if time permits.
+- [ ] Improve accessibility.
+- [ ] Add consistent empty and error states.
+- [ ] Review all mandatory requirements.
+
+## Testing
+
+- [ ] Test AI commentary accuracy.
+- [ ] Test AI match summaries.
+- [ ] Test match-related AI questions.
+- [ ] Test missing match data.
+- [ ] Test AI service timeout.
+- [ ] Test AI service failure.
+- [ ] Verify API keys are backend-only.
+- [ ] Test responsive layouts.
+- [ ] Run production builds.
+
+## Copilot Prompt
+
+Read the verified AI requirements and inspect existing
+match data models.
+
+Implement Day 5 only.
+
+Integrate Gemini through a backend AI service.
+
+Ground AI commentary, summaries and answers in persisted
+match events and deterministic match statistics.
+
+Implement timeouts, caching, guardrails and fallback
+responses.
+
+Improve responsive UI without breaking existing features.
+
+Prioritize mandatory requirements over optional analytics.
+
+## Expected Deliverable
+
+A feature-complete AI-powered cricket match centre
+with a professional responsive user interface.
+
+## Git Commit
+
+feat: integrate AI match insights and responsive UI
+
+---
+
+# Day 6 - Testing, Deployment and Submission
+
+Date: 26 December 2026
+Estimated Time: 7-8 Hours
+
+## Session 1 - Final Testing
+
+- [ ] Audit all original challenge requirements.
+- [ ] Identify missing mandatory features.
+- [ ] Fix critical bugs.
+- [ ] Run backend unit tests.
+- [ ] Run integration tests.
+- [ ] Run frontend tests.
+- [ ] Run TypeScript checks.
+- [ ] Run lint checks.
+- [ ] Test authentication and authorization.
+- [ ] Test complete match simulation.
+- [ ] Test concurrent clients.
+- [ ] Test reconnect and missed-event recovery.
+- [ ] Test concurrent predictions.
+- [ ] Test chat moderation.
+- [ ] Test AI failure handling.
+- [ ] Review security vulnerabilities.
+
+## Session 2 - Deployment
+
+- [ ] Verify production environment configuration.
+- [ ] Configure MongoDB Atlas access.
+- [ ] Configure backend production CORS.
+- [ ] Deploy backend to a WebSocket-compatible host.
+- [ ] Configure backend environment variables.
+- [ ] Deploy frontend to Vercel.
+- [ ] Configure frontend environment variables.
+- [ ] Verify deployed REST APIs.
+- [ ] Verify deployed Socket.IO connection.
+- [ ] Verify deployed AI integration.
+- [ ] Test complete application in production.
+
+## Session 3 - Documentation and Submission
+
+- [ ] Write professional README.
+- [ ] Add project overview.
+- [ ] Add technology stack.
+- [ ] Add architecture explanation.
+- [ ] Add database design.
+- [ ] Add API documentation.
+- [ ] Add Socket.IO event documentation.
+- [ ] Add installation instructions.
+- [ ] Add environment variable examples.
+- [ ] Add test instructions and results.
+- [ ] Add deployment links.
+- [ ] Add project screenshots.
+- [ ] Document known limitations.
+- [ ] Prepare demonstration video if required.
+- [ ] Verify GitHub repository accessibility.
+- [ ] Verify final submission links.
+- [ ] Submit the project.
+
+## Copilot Prompt
+
+Act as a senior QA engineer, security reviewer and
+DevOps engineer.
+
+Audit the entire project against the original challenge
+requirements.
+
+Create a requirement-by-requirement completion report.
+
+Identify and fix missing mandatory functionality and
+critical bugs.
+
+Run all available tests, lint checks, TypeScript checks
+and production builds.
+
+Prepare deployment configurations and documentation.
+
+Do not claim that tests passed unless they were executed.
+
+Do not expose credentials or deploy without my approval.
+
+Report remaining limitations clearly.
+
+## Expected Deliverable
+
+A fully tested, deployed and documented application
+ready for recruitment challenge submission.
+
+## Git Commit
+
+chore: finalize testing deployment and documentation
+
+---
+
+# 4. Daily Development Workflow
+
+For every development task:
+
+1. Read the relevant requirements.
+2. Ask Copilot to inspect existing files.
+3. Generate an implementation plan.
+4. Review the plan.
+5. Implement one feature.
+6. Review generated code.
+7. Run the application.
+8. Test the feature.
+9. Fix identified bugs.
+10. Update roadmap progress.
+11. Commit working code to GitHub.
+
+# 5. Git Workflow
+
+Main branch:
+
+main
+
+Development branch:
+
+develop
+
+Suggested feature branches:
+
+feature/project-setup
+feature/authentication
+feature/match-engine
+feature/realtime-dashboard
+feature/predictions
+feature/leaderboard
+feature/fan-chat
+feature/ai-integration
+feature/deployment
+
+Keep the workflow simple.
+
+Do not merge broken code into the main branch.
+
+# 6. Priority Management
+
+## P0 - Mandatory
+
+- Verified challenge requirements.
+- Authentication and authorization.
+- Cricket match engine.
+- Live match updates.
+- Event persistence.
+- Reconnection and recovery.
+- Predictions and leaderboard.
+- Fan chat.
+- Required AI features.
+
+## P1 - High Priority
+
+- Responsive design.
+- Error handling.
+- Security.
+- Automated tests.
+- Deployment.
+- Documentation.
+
+## P2 - Optional
+
+- Advanced analytics.
+- Redis.
+- Docker.
+- Push notifications.
+- PWA.
+- Voice interaction.
+- Advanced animations.
+
+Do not start P2 features until P0 requirements are complete.
+
+# 7. Deadline Management
+
+- Test each feature on the day it is implemented.
+- Check deployment compatibility by Day 3.
+- Aim for feature completion by the end of Day 5.
+- Reserve Day 6 for critical fixes and submission.
+- Reduce optional scope if development falls behind.
+- Do not remove mandatory functionality to save time.
+- Verify submission links before the actual deadline.
+
+# 8. Daily Progress Report Template
+
+Date:
+
+Day:
+
+## Completed Tasks
+
+- Task 1
+- Task 2
+
+## Pending Tasks
+
+- Task 1
+- Task 2
+
+## Concepts Learned
+
+- Concept 1
+- Concept 2
+
+## Bugs and Solutions
+
+- Bug:
+- Root cause:
+- Solution:
+
+## Tests Executed
+
+- Test:
+- Result:
+
+## Git Commit
+
+Commit message:
+
+## Blockers
+
+- Blocker:
+
+## Next Steps
+
+- Next task:
+
+# 9. Final Submission Checklist
+
+- [ ] All mandatory requirements verified.
+- [ ] All mandatory features implemented.
+- [ ] Frontend production build successful.
+- [ ] Backend production build successful.
+- [ ] Relevant automated tests passing.
+- [ ] Live match simulation working.
+- [ ] Real-time updates working.
+- [ ] Reconnection working.
+- [ ] Predictions working.
+- [ ] Leaderboard working.
+- [ ] Fan chat working.
+- [ ] AI features working.
+- [ ] Responsive design verified.
+- [ ] Security reviewed.
+- [ ] No secrets committed.
+- [ ] README completed.
+- [ ] GitHub repository accessible.
+- [ ] Frontend deployed.
+- [ ] Backend deployed.
+- [ ] Production application tested.
+- [ ] Demo video prepared if required.
+- [ ] Submission completed.
+
+# 10. Final Goal
+
+Deliver a reliable, secure and professional AI-powered
+real-time cricket match centre within six days.
+
+Focus on correctness, real-time synchronization,
+engineering quality and understanding the implementation.

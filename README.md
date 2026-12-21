@@ -1,0 +1,492 @@
+
+# 🏏 Krikbuzz Live
+
+### A Real-Time Cricket Match Centre with AI
+
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/Socket.IO-010101?style=for-the-badge&logo=socketdotio&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini_AI-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
+![Status](https://img.shields.io/badge/Status-In_Development-orange?style=for-the-badge)
+
+## 📌 Overview
+
+Krikbuzz Live is an AI-powered, real-time cricket match
+centre designed to provide an interactive and engaging
+experience for cricket fans.
+
+The platform aims to combine live cricket scores,
+ball-by-ball commentary, match statistics, real-time
+predictions, leaderboards, fan chat and AI-generated
+match insights in a single application.
+
+The project demonstrates event-driven architecture,
+real-time communication, secure authentication,
+database management, concurrency handling and
+Generative AI integration.
+
+## 🎯 Problem Statement
+
+Traditional cricket score platforms primarily focus on
+displaying match scores and commentary.
+
+Krikbuzz Live aims to enhance the cricket viewing
+experience by combining real-time match information
+with interactive fan engagement and AI-powered insights.
+
+The application is designed to maintain consistent
+match state across multiple connected users while
+providing reliable event processing and secure
+prediction handling.
+
+## 🚧 Project Status
+
+Currently under active development.
+
+Development duration: 6 days.
+
+The features and architecture described below represent
+the planned implementation. Completion status will be
+updated as each module is implemented and tested.
+
+## ✨ Planned Features
+
+### 🏏 Live Cricket Match Centre
+
+- Real-time cricket scores.
+- Ball-by-ball commentary.
+- Cricket match simulation.
+- Batting and bowling scorecards.
+- Current and required run rates.
+- Match history and statistics.
+- Automatic match state updates.
+
+### ⚡ Real-Time Communication
+
+- Socket.IO-based communication.
+- Match-specific rooms.
+- Live event broadcasting.
+- Automatic reconnection.
+- Missed-event recovery.
+- Duplicate event prevention.
+- Multiple concurrent client support.
+
+### 🎯 Prediction System
+
+- Match-event predictions.
+- Prediction countdown timers.
+- Server-side prediction locking.
+- Automatic prediction settlement.
+- Points calculation.
+- Duplicate prediction prevention.
+- Prediction history.
+
+### 🏆 Leaderboard
+
+- Real-time user rankings.
+- Total prediction points.
+- Correct prediction statistics.
+- Match-specific leaderboards.
+
+### 💬 Live Fan Chat
+
+- Match-specific chat rooms.
+- Real-time messaging.
+- Persistent chat history.
+- Message validation.
+- Rate limiting.
+- Content moderation.
+
+### 🤖 AI-Powered Insights
+
+- AI-generated cricket commentary.
+- Intelligent match summaries.
+- Match-related question answering.
+- Context-aware AI responses.
+- Grounded match statistics.
+- AI failure handling and fallback responses.
+
+### 🔐 Authentication and Security
+
+- User registration and login.
+- JWT authentication.
+- Password hashing using bcrypt.
+- Role-based access control.
+- Protected API routes.
+- Server-side input validation.
+- Secure environment variable management.
+
+### 📱 User Experience
+
+- Responsive desktop and mobile layouts.
+- Professional cricket dashboard.
+- Loading and error states.
+- Live connection indicators.
+- Accessible user interface.
+
+## 🛠️ Technology Stack
+
+| Layer | Technology |
+|-------|------------|
+| Frontend | React.js, TypeScript, Vite |
+| Styling | Tailwind CSS |
+| Backend | Node.js, Express.js, TypeScript |
+| Database | MongoDB Atlas, Mongoose |
+| Real-Time | Socket.IO |
+| Authentication | JWT, bcrypt |
+| Validation | Zod |
+| Artificial Intelligence | Gemini API |
+| Data Visualization | Recharts |
+| Icons | Lucide React |
+| Testing | Vitest/Jest, Supertest, Postman |
+| Frontend Deployment | Vercel |
+| Backend Deployment | Render/Railway |
+| Version Control | Git, GitHub |
+| Development Tools | VS Code, GitHub Copilot |
+
+## 🏗️ Proposed System Architecture
+
+```mermaid
+flowchart TD
+    A[React + TypeScript Frontend]
+    B[Express REST API]
+    C[Socket.IO Server]
+    D[Authentication Service]
+    E[Cricket Match Engine]
+    F[Prediction Service]
+    G[Chat Service]
+    H[AI Service]
+    I[(MongoDB Atlas)]
+    J[Gemini API]
+
+    A <-->|HTTP Requests| B
+    A <-->|Real-Time Events| C
+    B --> D
+    B --> E
+    B --> F
+    B --> G
+    B --> H
+    C <--> E
+    C <--> F
+    C <--> G
+    D --> I
+    E --> I
+    F --> I
+    G --> I
+    H --> I
+    H <--> J
+```
+
+The backend acts as the central source of truth.
+
+Match events are validated and persisted before being
+broadcast to connected clients through Socket.IO.
+
+AI-generated insights are based on actual match data
+rather than independently generated cricket statistics.
+
+## 📂 Planned Project Structure
+
+```text
+krikbuzz-live/
+│
+├── .github/
+│   └── copilot-instructions.md
+│
+├── docs/
+│   ├── requirements.md
+│   └── roadmap.md
+│
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── hooks/
+│   │   ├── context/
+│   │   ├── services/
+│   │   ├── types/
+│   │   ├── utils/
+│   │   ├── App.tsx
+│   │   └── main.tsx
+│   ├── .env.example
+│   └── package.json
+│
+├── backend/
+│   ├── src/
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   ├── middleware/
+│   │   ├── services/
+│   │   ├── sockets/
+│   │   ├── simulator/
+│   │   ├── validators/
+│   │   ├── types/
+│   │   ├── utils/
+│   │   ├── app.ts
+│   │   └── server.ts
+│   ├── tests/
+│   ├── .env.example
+│   └── package.json
+│
+├── .gitignore
+└── README.md
+```
+
+## 🗄️ Proposed Database Collections
+
+| Collection | Description |
+|------------|-------------|
+| Users | User accounts and authentication |
+| Teams | Cricket team information |
+| Players | Player profiles and roles |
+| Matches | Match state and results |
+| BallEvents | Ball-by-ball match events |
+| Predictions | User predictions and points |
+| Messages | Match-specific chat messages |
+| AISummaries | AI-generated match summaries |
+
+## 🚀 Getting Started
+
+The following setup instructions are planned and will
+be verified after project initialization.
+
+### Prerequisites
+
+- Node.js (compatible LTS version)
+- npm
+- Git
+- MongoDB Atlas account
+- Gemini API key
+- Visual Studio Code
+
+### 1. Clone the Repository
+
+Replace YOUR_USERNAME with your GitHub username.
+
+```bash
+git clone https://github.com/YOUR_USERNAME/krikbuzz-live.git
+cd krikbuzz-live
+```
+
+### 2. Backend Setup
+
+```bash
+cd backend
+npm install
+```
+
+Create a `.env` file using `.env.example`.
+
+```env
+PORT=5000
+NODE_ENV=development
+MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=your_secure_jwt_secret
+JWT_EXPIRES_IN=1d
+GEMINI_API_KEY=your_gemini_api_key
+CLIENT_URL=http://localhost:5173
+SIMULATION_INTERVAL_MS=3000
+```
+
+Start the backend:
+
+```bash
+npm run dev
+```
+
+Expected backend URL:
+
+http://localhost:5000
+
+### 3. Frontend Setup
+
+Open another terminal:
+
+```bash
+cd frontend
+npm install
+```
+
+Create a `.env` file:
+
+```env
+VITE_API_URL=http://localhost:5000/api
+VITE_SOCKET_URL=http://localhost:5000
+```
+
+Start the frontend:
+
+```bash
+npm run dev
+```
+
+Expected frontend URL:
+
+http://localhost:5173
+
+## 🔌 API Documentation
+
+API documentation will be updated after implementation
+and verification against the original challenge contracts.
+
+Planned API categories:
+
+- Authentication
+- Match Management
+- Ball Events
+- Scorecards
+- Predictions
+- Leaderboard
+- Fan Chat
+- AI Insights
+
+## ⚡ WebSocket Communication
+
+Socket.IO will be used for event-driven communication
+between the backend and connected clients.
+
+Planned events include:
+
+- match:join
+- match:leave
+- match:state
+- ball:update
+- score:update
+- commentary:update
+- prediction:opened
+- prediction:locked
+- prediction:resolved
+- leaderboard:update
+- chat:message
+- ai:summary
+- match:completed
+
+Final event names and payloads will be documented
+after implementation.
+
+## 🔒 Security
+
+The project is designed to implement:
+
+- Secure password hashing.
+- JWT-based authentication.
+- Role-based authorization.
+- Server-side request validation.
+- Socket authentication.
+- Rate limiting.
+- Prediction deadline validation.
+- Duplicate event prevention.
+- Environment-based secret management.
+
+Sensitive credentials must never be committed
+to the GitHub repository.
+
+## 🧪 Testing
+
+Planned testing coverage:
+
+- Authentication and authorization.
+- Cricket scoring logic.
+- Match simulation.
+- REST API integration.
+- WebSocket communication.
+- Multiple concurrent clients.
+- Prediction settlement.
+- Duplicate prediction prevention.
+- Chat functionality.
+- AI response grounding.
+- AI service failure handling.
+
+Test commands and verified results will be added
+after implementation.
+
+## 📅 Six-Day Development Roadmap
+
+| Day | Development Module | Status |
+|-----|--------------------|--------|
+| Day 1 | Project Setup and Authentication | Pending |
+| Day 2 | Cricket Match Engine and REST APIs | Pending |
+| Day 3 | Real-Time Match Centre | Pending |
+| Day 4 | Predictions, Leaderboard and Chat | Pending |
+| Day 5 | AI Integration and UI Improvements | Pending |
+| Day 6 | Testing, Deployment and Submission | Pending |
+
+Detailed roadmap:
+
+[View Development Roadmap](docs/roadmap.md)
+
+Project requirements:
+
+[View Project Requirements](docs/requirements.md)
+
+## 🌐 Deployment
+
+| Service | URL |
+|---------|-----|
+| Frontend | Coming Soon |
+| Backend | Coming Soon |
+| Live Demo | Coming Soon |
+
+Deployment links will be added after successful
+production deployment and testing.
+
+## 📸 Screenshots
+
+Application screenshots will be added after
+the frontend implementation is complete.
+
+## 🎥 Project Demonstration
+
+Demo video will be added after project completion,
+if required by the challenge.
+
+## 🧠 Engineering Concepts
+
+This project focuses on practical implementation of:
+
+- Full-stack development.
+- REST API architecture.
+- Event-driven architecture.
+- Real-time WebSocket communication.
+- Database schema design.
+- Authentication and authorization.
+- Concurrency and race-condition handling.
+- Idempotent event processing.
+- Generative AI integration.
+- Responsive frontend development.
+- Production deployment.
+
+## 🤖 AI-Assisted Development
+
+GitHub Copilot is used as a development assistant for
+planning, code generation, debugging, documentation
+and test creation, subject to the challenge rules.
+
+Generated code is reviewed, tested and understood
+before being committed.
+
+## 👨‍💻 Developer
+
+**Ashutosh Kumar**
+
+- B.Tech - Computer and Data Science
+- Full Stack Developer
+- Software Developer Intern
+- MERN Stack and Java Developer
+- Interested in AI-powered applications and system design
+
+GitHub: https://github.com/YOUR_USERNAME
+
+LinkedIn: YOUR_LINKEDIN_PROFILE_URL
+
+---
+
+Built with React, TypeScript, Node.js, MongoDB,
+Socket.IO and Generative AI.
