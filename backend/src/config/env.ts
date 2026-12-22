@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+const defaultAuthRateLimitMax =
+  process.env.NODE_ENV === 'production' ? 10 : 100
+
 const optionalApiKey = z.preprocess(
   (value: unknown) =>
     typeof value === 'string' && value.trim() === '' ? undefined : value,
@@ -38,7 +41,11 @@ const environmentSchema = z.object({
     .int()
     .positive()
     .default(15 * 60 * 1000),
-  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  AUTH_RATE_LIMIT_MAX: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(defaultAuthRateLimitMax),
   ADMIN_NAME: z.string().trim().min(2).optional(),
   ADMIN_EMAIL: z.string().trim().email().optional(),
   ADMIN_PASSWORD: z.string().optional(),

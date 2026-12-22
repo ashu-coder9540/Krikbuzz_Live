@@ -388,6 +388,13 @@ The project is designed to implement:
 Sensitive credentials must never be committed
 to the GitHub repository.
 
+For the MVP, the frontend stores access tokens in
+`sessionStorage` so sessions end when the tab closes.
+Because browser JavaScript can read this storage, an
+XSS vulnerability could expose a token. Keep dependencies
+updated, render user content safely, and prioritize
+HttpOnly, Secure, SameSite cookies for production auth.
+
 ## 🧪 Testing
 
 Planned testing coverage:
