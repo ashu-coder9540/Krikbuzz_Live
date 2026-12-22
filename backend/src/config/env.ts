@@ -1,11 +1,5 @@
 import { z } from 'zod'
 
-const optionalSecret = z.preprocess(
-  (value: unknown) =>
-    typeof value === 'string' && value.trim() === '' ? undefined : value,
-  z.string().trim().min(32, 'Must be at least 32 characters').optional(),
-)
-
 const optionalApiKey = z.preprocess(
   (value: unknown) =>
     typeof value === 'string' && value.trim() === '' ? undefined : value,
@@ -25,7 +19,10 @@ const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65_535).default(5000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   MONGODB_URI: mongoUriSchema,
-  JWT_SECRET: optionalSecret,
+  JWT_SECRET: z
+    .string()
+    .trim()
+    .min(32, 'Must be at least 32 characters'),
   JWT_EXPIRES_IN: z.string().trim().min(1).default('1d'),
   CLIENT_URL: z.string().trim().url().default('http://localhost:5173'),
   GEMINI_API_KEY: optionalApiKey,
@@ -36,6 +33,15 @@ const environmentSchema = z.object({
     .positive()
     .default(15 * 60 * 1000),
   API_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(1000),
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(15 * 60 * 1000),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  ADMIN_NAME: z.string().trim().min(2).optional(),
+  ADMIN_EMAIL: z.string().trim().email().optional(),
+  ADMIN_PASSWORD: z.string().optional(),
 })
 
 const parsedEnvironment = environmentSchema.safeParse(process.env)

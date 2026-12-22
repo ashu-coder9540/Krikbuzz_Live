@@ -5,6 +5,7 @@ import helmet from 'helmet'
 import { env } from './config/env.js'
 import errorMiddleware from './middleware/error.middleware.js'
 import notFoundMiddleware from './middleware/notFound.middleware.js'
+import authRouter from './routes/auth.routes.js'
 import healthRouter from './routes/health.routes.js'
 
 const app = express()
@@ -35,7 +36,9 @@ const apiRateLimiter = rateLimit({
   },
 })
 
-app.use('/api', apiRateLimiter, healthRouter)
+app.use('/api', apiRateLimiter)
+app.use('/api', healthRouter)
+app.use('/api/auth', authRouter)
 app.use(notFoundMiddleware)
 app.use(errorMiddleware)
 
