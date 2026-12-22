@@ -1,19 +1,42 @@
 import cors from 'cors'
 import express from 'express'
+import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
+import { env } from './config/env.js'
+import errorMiddleware from './middleware/error.middleware.js'
+import notFoundMiddleware from './middleware/notFound.middleware.js'
+import healthRouter from './routes/health.routes.js'
 
 const app = express()
 
 app.use(helmet())
 app.use(
   cors({
-    origin: process.env.CLIENT_URL ?? 'http://localhost:5173',
+    origin: env.CLIENT_URL,
   }),
 )
-app.use(express.json())
+app.use(express.json({ limit: '1mb' }))
 
 app.get('/', (_request, response) => {
   response.status(200).json({ message: 'Krikbuzz Live API is running' })
 })
+
+const apiRateLimiter = rateLimit({
+  windowMs: env.API_RATE_LIMIT_WINDOW_MS,
+  limit: env.API_RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_request, response) => {
+    response.status(429).json({
+      success: false,
+      message: 'Too many requests. Please try again later.',
+      errors: [],
+    })
+  },
+})
+
+app.use('/api', apiRateLimiter, healthRouter)
+app.use(notFoundMiddleware)
+app.use(errorMiddleware)
 
 export default app

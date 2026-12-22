@@ -3,12 +3,7 @@ import type { Server } from 'node:http'
 import mongoose from 'mongoose'
 import app from './app.js'
 import { connectDB } from './config/db.js'
-
-const port = Number.parseInt(process.env.PORT ?? '5000', 10)
-
-if (!Number.isInteger(port) || port < 1 || port > 65535) {
-  throw new Error('PORT must be a valid TCP port between 1 and 65535')
-}
+import { env } from './config/env.js'
 
 let httpServer: Server | undefined
 let shutdownStarted = false
@@ -71,8 +66,8 @@ async function startServer(): Promise<void> {
     return
   }
 
-  httpServer = app.listen(port, () => {
-    console.info(`Krikbuzz Live API listening on port ${port}`)
+  httpServer = app.listen(env.PORT, () => {
+    console.info(`Krikbuzz Live API listening on port ${env.PORT}`)
   })
 }
 

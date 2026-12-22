@@ -1,0 +1,66 @@
+import { z } from 'zod'
+
+const optionalSecret = z.preprocess(
+  (value: unknown) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.string().trim().min(32, 'Must be at least 32 characters').optional(),
+)
+
+const optionalApiKey = z.preprocess(
+  (value: unknown) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.string().trim().min(1, 'Must not be empty').optional(),
+)
+
+const mongoUriSchema = z
+  .string()
+  .trim()
+  .url()
+  .refine(
+    (value) => value.startsWith('mongodb://') || value.startsWith('mongodb+srv://'),
+    'Must be a MongoDB URI',
+  )
+
+const environmentSchema = z.object({
+  PORT: z.coerce.number().int().min(1).max(65_535).default(5000),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  MONGODB_URI: mongoUriSchema,
+  JWT_SECRET: optionalSecret,
+  JWT_EXPIRES_IN: z.string().trim().min(1).default('1d'),
+  CLIENT_URL: z.string().trim().url().default('http://localhost:5173'),
+  GEMINI_API_KEY: optionalApiKey,
+  SIMULATION_INTERVAL_MS: z.coerce.number().int().positive().default(3000),
+  API_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(15 * 60 * 1000),
+  API_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(1000),
+})
+
+const parsedEnvironment = environmentSchema.safeParse(process.env)
+
+if (!parsedEnvironment.success) {
+  const invalidVariables = [
+    ...new Set(parsedEnvironment.error.issues.map((issue) => String(issue.path[0]))),
+  ]
+  throw new Error(`Invalid environment configuration: ${invalidVariables.join(', ')}`)
+}
+
+export const env = parsedEnvironment.data
+
+export function requireJwtSecret(): string {
+  if (!env.JWT_SECRET) {
+    throw new Error('JWT_SECRET is required to enable authentication')
+  }
+
+  return env.JWT_SECRET
+}
+
+export function requireGeminiApiKey(): string {
+  if (!env.GEMINI_API_KEY) {
+    throw new Error('GEMINI_API_KEY is required to enable AI features')
+  }
+
+  return env.GEMINI_API_KEY
+}
