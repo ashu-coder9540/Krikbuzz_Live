@@ -24,7 +24,7 @@ interface IUserMethods {
 }
 
 type UserModel = Model<IUser, Record<string, never>, IUserMethods>
-const bcryptHashPattern = /^\$2(?:a|b|y)\$\d{2}\$/
+const passwordHashLocalKey = 'passwordHashForSave'
 
 const userSchema = new Schema<IUser, UserModel, IUserMethods>(
   {
@@ -67,11 +67,12 @@ userSchema.pre('save', async function () {
     return
   }
 
-  if (bcryptHashPattern.test(this.password)) {
+  if (this.$locals[passwordHashLocalKey] === this.password) {
     return
   }
 
   this.password = await bcrypt.hash(this.password, 12)
+  this.$locals[passwordHashLocalKey] = this.password
 })
 
 userSchema.methods.comparePassword = async function (
