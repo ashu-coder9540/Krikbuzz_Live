@@ -328,6 +328,23 @@ Team and Player relationships use Mongoose `ObjectId` references:
 - Seed and application services must verify that a referenced team exists;
   Mongoose references do not enforce foreign-key existence by themselves.
 
+## Match and Ball Event Persistence
+
+The backend now defines Mongoose models for scheduled and live match state
+and append-only ball events. Match documents contain two-team metadata,
+match-specific playing XIs, innings state, result state, and optimistic
+concurrency support. Ball events contain unique event IDs and match-specific
+sequence numbers.
+
+The following validations are intentionally deferred to future match
+services:
+
+- Verifying that every XI member belongs to the associated team
+- Verifying match, team, player, and user references across collections
+- Verifying active batter/bowler membership and innings transitions
+- Persisting and broadcasting events atomically
+- Preventing duplicate active simulator timers
+
 ### 3. Frontend Setup
 
 Open another terminal:

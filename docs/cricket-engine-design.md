@@ -241,6 +241,25 @@ export interface Player {
 }
 ```
 
+The implemented Match and BallEvent persistence models add a strict Mongoose
+layer above these domain types. They additionally persist:
+
+- Match-specific playing XI arrays
+- Toss winner and toss decision
+- `lastEventSequence`
+- Optimistic concurrency through Mongoose's `__v` document version
+- Embedded extras, batting statistics, bowling statistics, and innings state
+- Unique `eventId`
+- Compound `{ matchId, sequenceNumber }` ordering
+
+Cross-document validation remains a future match service responsibility:
+
+- Every team XI player must belong to that team's Player records.
+- Batter and bowler IDs must belong to the active innings teams.
+- Match team references, player references, and creating user references
+  must exist.
+- Toss winner must belong to the match teams.
+
 Validation:
 
 - `name`: required, trimmed, 2–100 characters

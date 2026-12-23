@@ -139,8 +139,8 @@ Estimated Time: 7-8 Hours
 
 - [x] Create Team model.
 - [x] Create Player model.
-- [ ] Create Match model.
-- [ ] Create BallEvent model.
+- [x] Create Match model.
+- [x] Create BallEvent model.
 - [x] Define TypeScript interfaces.
 - [x] Add database indexes.
 - [x] Create sample cricket teams.

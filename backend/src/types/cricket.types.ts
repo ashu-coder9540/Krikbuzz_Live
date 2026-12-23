@@ -33,3 +33,104 @@ export interface Player {
   createdAt: Date
   updatedAt: Date
 }
+
+export type MatchFormat = 'T20'
+
+export type MatchStatus =
+  | 'scheduled'
+  | 'live'
+  | 'paused'
+  | 'innings_break'
+  | 'completed'
+  | 'cancelled'
+
+export type TossDecision = 'bat' | 'bowl'
+
+export type MatchResultType = 'win' | 'tie' | 'no_result'
+
+export interface MatchResult {
+  type: MatchResultType | null
+  winnerTeamId: Types.ObjectId | null
+  summary: string
+}
+
+export type DismissalType =
+  | 'bowled'
+  | 'caught'
+  | 'lbw'
+  | 'run_out'
+  | 'stumped'
+  | 'hit_wicket'
+  | 'retired'
+  | 'other'
+
+export interface WicketDetails {
+  isWicket: boolean
+  dismissalType?: DismissalType
+  dismissedPlayerId?: Types.ObjectId
+  bowlerId?: Types.ObjectId
+}
+
+export interface BattingStats {
+  playerId: Types.ObjectId
+  runs: number
+  ballsFaced: number
+  fours: number
+  sixes: number
+  isOut: boolean
+  dismissalDetails?: WicketDetails
+}
+
+export interface BowlingStats {
+  playerId: Types.ObjectId
+  legalBalls: number
+  runsConceded: number
+  wickets: number
+  maidens: number
+  wides: number
+  noBalls: number
+}
+
+export interface Extras {
+  wides: number
+  noBalls: number
+  byes: number
+  legByes: number
+}
+
+export interface InningsState {
+  inningsNumber: 1 | 2
+  battingTeam: Types.ObjectId
+  bowlingTeam: Types.ObjectId
+  runs: number
+  wickets: number
+  legalBalls: number
+  striker: Types.ObjectId | null
+  nonStriker: Types.ObjectId | null
+  currentBowler: Types.ObjectId | null
+  extras: Extras
+  battingStats: BattingStats[]
+  bowlingStats: BowlingStats[]
+  target: number | null
+  isCompleted: boolean
+}
+
+export interface BallEvent {
+  _id: Types.ObjectId
+  matchId: Types.ObjectId
+  eventId: string
+  sequenceNumber: number
+  inningsNumber: 1 | 2
+  overNumber: number
+  ballNumber: number
+  batterId: Types.ObjectId
+  bowlerId: Types.ObjectId
+  runsOffBat: number
+  extras: Extras
+  totalRuns: number
+  isLegalDelivery: boolean
+  wicket: WicketDetails
+  commentary: string
+  createdAt: Date
+  updatedAt: Date
+}
