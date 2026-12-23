@@ -149,8 +149,8 @@ Estimated Time: 7-8 Hours
 ## Session 2 - Cricket Simulation
 
 - [ ] Implement match creation.
-- [ ] Implement match initialization.
-- [ ] Implement configurable ball generation.
+- [x] Implement match initialization.
+- [x] Implement configurable ball generation.
 - [x] Implement runs and wickets.
 - [x] Implement wides and no-balls.
 - [x] Implement legal delivery counting.
@@ -159,8 +159,8 @@ Estimated Time: 7-8 Hours
 - [x] Implement innings completion.
 - [x] Implement target chasing.
 - [x] Implement match result calculation.
-- [ ] Implement start, pause and stop controls.
-- [ ] Prevent duplicate active simulators.
+- [x] Implement start, pause and stop controls.
+- [x] Prevent duplicate active simulators.
 
 ## Session 3 - REST APIs
 

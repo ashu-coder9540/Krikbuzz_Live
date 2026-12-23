@@ -365,6 +365,32 @@ extras, wickets, strike rotation, innings completion, and win/tie
 calculation. Database persistence, random simulation, REST APIs, and
 Socket.IO remain separate future tasks.
 
+### Automatic Match Simulation
+
+The backend can run isolated, seeded or normal match simulators. It uses
+recursive timers, MongoDB transactions, expected-match versions, stable
+event IDs, and match/sequence uniqueness constraints.
+
+Run the development-only complete match demonstration:
+
+```bash
+cd backend
+npm run seed:cricket
+npm run simulate:demo
+```
+
+The demo creates an isolated demonstration Match and leaves existing
+Team, Player, and User records unchanged. It prints ball-by-ball
+progress and verifies persisted delivery sequences and totals.
+
+Scheduler configuration:
+
+- `SIMULATION_INTERVAL_MS`: delay between committed deliveries
+- `INNINGS_BREAK_MS`: delay between innings
+
+The in-memory scheduler is designed for a single backend process. It is
+not a distributed scheduler and does not claim multi-instance safety.
+
 ### 3. Frontend Setup
 
 Open another terminal:

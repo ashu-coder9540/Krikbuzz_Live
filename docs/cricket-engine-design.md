@@ -871,3 +871,45 @@ The suite covers dots, 1–6 runs, wides, no-balls, byes, leg-byes, strike
 rotation, end-of-over crossing, wickets, replacement batters, run-outs,
 innings limits, chase completion, win/tie results, invalid events,
 sequence validation, and zero-denominator calculations.
+
+## 16. Implemented Automatic Simulation
+
+The automatic simulator is implemented under `backend/src/simulator` and
+uses `MatchPersistenceService` for transactional MongoDB writes.
+
+- `ball-generator.ts`: weighted outcomes and deterministic commentary
+- `probability.config.ts`: validates a 100-percent weighted distribution
+- `random-generator.ts`: normal and seeded random number sources
+- `match-simulator.ts`: loads state, generates an event, applies the pure
+  scoring engine, and publishes only committed results
+- `simulation-manager.ts`: per-match timers, pause/resume/stop, innings
+  breaks, completion cleanup, and restart recovery
+- `match-persistence.service.ts`: transactionally updates Match and creates
+  BallEvent
+
+One scheduler is maintained per match in an in-memory Map. Repeated
+starts are idempotent and stale callbacks are guarded by a generation
+counter. In-flight work is awaited before pause or stop finalization.
+
+The process only recovers Match documents that have
+`simulationEnabled: true` and status `live` or `innings_break`. Paused,
+completed, and cancelled matches are not restarted.
+
+### Transaction strategy
+
+For each delivery:
+
+1. Start a MongoDB session and transaction.
+2. Reload the latest Match.
+3. Verify status, sequence, and optimistic version.
+4. Apply the pure scoring engine.
+5. Update Match and insert BallEvent using the same session.
+6. Commit, then publish a ball/event callback.
+
+The stable event ID is based on match ID and sequence number. This makes
+transaction retries idempotent. A deployment that cannot execute MongoDB
+transactions reports a blocker rather than using unsafe independent writes.
+
+The manager is for a single backend instance. Distributed multi-instance
+scheduling requires a database lease or external scheduler and is not
+implemented.

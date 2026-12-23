@@ -30,6 +30,7 @@ const environmentSchema = z.object({
   CLIENT_URL: z.string().trim().url().default('http://localhost:5173'),
   GEMINI_API_KEY: optionalApiKey,
   SIMULATION_INTERVAL_MS: z.coerce.number().int().positive().default(3000),
+  INNINGS_BREAK_MS: z.coerce.number().int().positive().default(10_000),
   API_RATE_LIMIT_WINDOW_MS: z.coerce
     .number()
     .int()

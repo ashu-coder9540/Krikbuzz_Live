@@ -10,9 +10,9 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test": "vitest run",
     "seed:admin": "tsx scripts/seed-admin.ts",
-    "seed:cricket": "tsx src/scripts/seedCricket.ts"
+    "seed:cricket": "tsx src/scripts/seedCricket.ts",
+    "simulate:demo": "tsx src/scripts/simulateDemo.ts"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

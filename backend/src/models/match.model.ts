@@ -52,6 +52,11 @@ export interface IMatchInnings {
   }>
   target: number | null
   isCompleted: boolean
+  battingOrder: Types.ObjectId[]
+  nextBatterIndex: number
+  previousBowler?: Types.ObjectId
+  currentOverBowlerRuns: number
+  currentOverLegalBalls: number
 }
 
 export interface IMatch {
@@ -73,6 +78,9 @@ export interface IMatch {
   maxOvers: number
   lastEventSequence: number
   result: MatchResult
+  simulationEnabled: boolean
+  startedAt?: Date
+  completedAt?: Date
   createdBy: Types.ObjectId
   createdAt: Date
   updatedAt: Date
@@ -214,6 +222,11 @@ const inningsSchema = new Schema<IMatchInnings>(
     bowlingStats: { type: [bowlingStatsSchema], default: [] },
     target: { type: Number, default: null, min: [1, 'Target must be at least 1'] },
     isCompleted: { type: Boolean, required: true, default: false },
+    battingOrder: { type: [{ type: Schema.Types.ObjectId, ref: 'Player' }], default: [] },
+    nextBatterIndex: { type: Number, default: 0, min: 0 },
+    previousBowler: { type: Schema.Types.ObjectId, ref: 'Player', default: null },
+    currentOverBowlerRuns: { type: Number, default: 0, min: 0 },
+    currentOverLegalBalls: { type: Number, default: 0, min: 0 },
   },
   { _id: false },
 )
@@ -328,6 +341,14 @@ const matchSchema = new Schema<IMatch, MatchModel>(
       winnerTeamId: { type: Schema.Types.ObjectId, ref: 'Team', default: null },
       summary: { type: String, trim: true, maxlength: 500, default: '' },
     },
+    simulationEnabled: {
+      type: Boolean,
+      required: true,
+      default: false,
+      index: true,
+    },
+    startedAt: { type: Date, default: null },
+    completedAt: { type: Date, default: null },
     createdBy: {
       type: Schema.Types.ObjectId,
       ref: 'User',
