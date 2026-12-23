@@ -224,10 +224,10 @@ Indexes:
 
 ```ts
 export type PlayerRole =
-  | 'batter'
+  | 'batsman'
   | 'bowler'
   | 'all_rounder'
-  | 'wicket_keeper'
+  | 'wicketkeeper'
 
 export interface Player {
   _id: Types.ObjectId

@@ -9,7 +9,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "seed:admin": "tsx scripts/seed-admin.ts"
+    "seed:admin": "tsx scripts/seed-admin.ts",
+    "seed:cricket": "tsx src/scripts/seedCricket.ts"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

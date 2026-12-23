@@ -137,14 +137,14 @@ Estimated Time: 7-8 Hours
 
 ## Session 1 - Database Models
 
-- [ ] Create Team model.
-- [ ] Create Player model.
+- [x] Create Team model.
+- [x] Create Player model.
 - [ ] Create Match model.
 - [ ] Create BallEvent model.
-- [ ] Define TypeScript interfaces.
-- [ ] Add database indexes.
-- [ ] Create sample cricket teams.
-- [ ] Create seed script.
+- [x] Define TypeScript interfaces.
+- [x] Add database indexes.
+- [x] Create sample cricket teams.
+- [x] Create seed script.
 
 ## Session 2 - Cricket Simulation
 

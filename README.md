@@ -305,6 +305,29 @@ Expected backend URL:
 
 http://localhost:5000
 
+### Cricket Team and Player Seed Data
+
+The backend includes four illustrative T20 simulation squads:
+India, Australia, England, and South Africa. They are demo data,
+not official or current international squads.
+
+Seed or update the Team and Player records:
+
+```bash
+npm run seed:cricket
+```
+
+The seed command is idempotent. Running it again updates seed fields
+when needed but does not delete existing matches or user accounts.
+Each demonstration team has exactly 11 demonstration players.
+
+Team and Player relationships use Mongoose `ObjectId` references:
+
+- `Team` stores team and country metadata.
+- `Player.teamId` references the associated `Team`.
+- Seed and application services must verify that a referenced team exists;
+  Mongoose references do not enforce foreign-key existence by themselves.
+
 ### 3. Frontend Setup
 
 Open another terminal:
