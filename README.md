@@ -345,6 +345,26 @@ services:
 - Persisting and broadcasting events atomically
 - Preventing duplicate active simulator timers
 
+### Cricket Scoring Engine
+
+The backend includes a pure, deterministic cricket scoring engine under
+`backend/src/engine`. It accepts a plain match state and validated ball
+event, and returns a cloned updated state without mutating the input.
+
+Run the engine unit tests:
+
+```bash
+cd backend
+npm test
+npm run typecheck
+npm run build
+```
+
+The engine currently covers MVP T20 innings, legal and illegal deliveries,
+extras, wickets, strike rotation, innings completion, and win/tie
+calculation. Database persistence, random simulation, REST APIs, and
+Socket.IO remain separate future tasks.
+
 ### 3. Frontend Setup
 
 Open another terminal:

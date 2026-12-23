@@ -790,3 +790,84 @@ six-day deadline:
 
 No step in this sequence implements Day 2 functionality inside this
 architecture-only task.
+
+## 15. Implemented Pure Scoring Engine
+
+The deterministic implementation is under `backend/src/engine`:
+
+- `cricket-calculations.ts`: overs, run rates, remaining values, strike
+  rate, and economy
+- `event-validator.ts`: live-state, sequence, XI, extras, wicket, and
+  delivery validation
+- `innings.engine.ts`: second-innings initialization
+- `match-result.engine.ts`: win-by-runs, win-by-wickets, and tie results
+- `scoring.engine.ts`: immutable `applyBallEvent` state transformation
+
+The input and output state are plain TypeScript objects. The engine does
+not import Express, Mongoose, Socket.IO, timers, or random generation.
+
+### Ball event interface
+
+```ts
+interface ValidatedScoringEvent {
+  sequenceNumber: number
+  inningsNumber: 1 | 2
+  overNumber: number
+  ballNumber: number
+  batterId: string
+  bowlerId: string
+  runsOffBat: number
+  extras: {
+    wides: number
+    noBalls: number
+    byes: number
+    legByes: number
+  }
+  totalRuns: number
+  isLegalDelivery: boolean
+  wicket: {
+    isWicket: boolean
+    dismissalType?: DismissalType
+    dismissedPlayerId?: string
+  }
+}
+```
+
+Example output:
+
+```ts
+{
+  match: updatedMatchState,
+  inningsCompleted: false,
+  matchCompleted: false,
+  replayed: false
+}
+```
+
+The original input match is cloned and not mutated.
+
+### MVP wicket and extra restrictions
+
+- Wides and no-balls are illegal deliveries.
+- Runs off bat are not supported on wides.
+- Byes and leg-byes cannot include runs off bat.
+- Wide, no-ball, and batting extras are not combined.
+- Wickets cannot be combined with wide or no-ball extras.
+- Bowler wickets are credited for bowled, caught, LBW, stumped, and hit
+  wicket dismissals.
+- Run-out does not credit the bowler.
+- Retired and retired-hurt-style dismissals are rejected by the MVP engine.
+
+### Unit testing
+
+Vitest is used for deterministic engine tests:
+
+```bash
+cd backend
+npm test
+```
+
+The suite covers dots, 1–6 runs, wides, no-balls, byes, leg-byes, strike
+rotation, end-of-over crossing, wickets, replacement batters, run-outs,
+innings limits, chase completion, win/tie results, invalid events,
+sequence validation, and zero-denominator calculations.

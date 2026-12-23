@@ -151,14 +151,14 @@ Estimated Time: 7-8 Hours
 - [ ] Implement match creation.
 - [ ] Implement match initialization.
 - [ ] Implement configurable ball generation.
-- [ ] Implement runs and wickets.
-- [ ] Implement wides and no-balls.
-- [ ] Implement legal delivery counting.
-- [ ] Implement strike rotation.
-- [ ] Implement over completion.
-- [ ] Implement innings completion.
-- [ ] Implement target chasing.
-- [ ] Implement match result calculation.
+- [x] Implement runs and wickets.
+- [x] Implement wides and no-balls.
+- [x] Implement legal delivery counting.
+- [x] Implement strike rotation.
+- [x] Implement over completion.
+- [x] Implement innings completion.
+- [x] Implement target chasing.
+- [x] Implement match result calculation.
 - [ ] Implement start, pause and stop controls.
 - [ ] Prevent duplicate active simulators.
 

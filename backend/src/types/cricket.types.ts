@@ -54,6 +54,12 @@ export interface MatchResult {
   summary: string
 }
 
+export interface ScoringMatchResult {
+  type: MatchResultType | null
+  winnerTeamId: string | null
+  summary: string
+}
+
 export type DismissalType =
   | 'bowled'
   | 'caught'
@@ -69,6 +75,13 @@ export interface WicketDetails {
   dismissalType?: DismissalType
   dismissedPlayerId?: Types.ObjectId
   bowlerId?: Types.ObjectId
+}
+
+export interface ScoringWicketDetails {
+  isWicket: boolean
+  dismissalType?: DismissalType
+  dismissedPlayerId?: string
+  bowlerId?: string
 }
 
 export interface BattingStats {
@@ -133,4 +146,61 @@ export interface BallEvent {
   commentary: string
   createdAt: Date
   updatedAt: Date
+}
+
+export interface ScoringBattingStats {
+  playerId: string
+  runs: number
+  ballsFaced: number
+  fours: number
+  sixes: number
+  isOut: boolean
+  dismissalDetails?: ScoringWicketDetails
+}
+
+export interface ScoringBowlingStats {
+  playerId: string
+  legalBalls: number
+  runsConceded: number
+  wickets: number
+  maidens: number
+  wides: number
+  noBalls: number
+}
+
+export interface ScoringInningsState {
+  inningsNumber: 1 | 2
+  battingTeam: string
+  bowlingTeam: string
+  runs: number
+  wickets: number
+  legalBalls: number
+  striker: string | null
+  nonStriker: string | null
+  currentBowler: string | null
+  previousBowler: string | null
+  extras: Extras
+  battingStats: ScoringBattingStats[]
+  bowlingStats: ScoringBowlingStats[]
+  target: number | null
+  isCompleted: boolean
+  battingOrder: string[]
+  nextBatterIndex: number
+  currentOverBowlerRuns: number
+  currentOverLegalBalls: number
+}
+
+export interface ScoringMatchState {
+  matchId: string
+  format: MatchFormat
+  status: MatchStatus
+  teamA: string
+  teamB: string
+  teamAPlayingXI: string[]
+  teamBPlayingXI: string[]
+  innings: ScoringInningsState[]
+  currentInnings: 1 | 2 | null
+  maxOvers: number
+  lastEventSequence: number
+  result: ScoringMatchResult
 }
