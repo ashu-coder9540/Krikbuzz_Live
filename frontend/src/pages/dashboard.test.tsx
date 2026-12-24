@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { api } from '../services/api'
+import { snapshot, applyEvent } from '../utils/liveMatchReducer'
+import type { Match } from '../types/match.types'
+import type { MatchStatus } from '../types/socket.types'
+import { RecentDeliveries } from '../components/matches/RecentDeliveries'
+import { TeamBadge } from '../components/matches/MatchUI'
+import HomePage from './HomePage'
+import MatchDetailsPage from './MatchDetailsPage'
+
+const state = vi.hoisted(() => ({ status: 'connected', rooms: new Set<string>() }))
+vi.mock('../hooks/useSocket', () => ({ useSocket: () => ({ status: state.status }) }))
+vi.mock('../hooks/useLiveMatch', () => ({
+  useLiveMatch: (id: string | null) => {
+    if (id) state.rooms.add(id)
+    return { subscriptionStatus: 'subscribed', match: null }
+  },
+}))
+const get = vi.spyOn(api, 'get')
+const id = 'a'.repeat(24)
+function fixture(status: MatchStatus = 'live'): Match {
+  return {
+    _id: id, __v: 1, title: 'Series opener', format: 'T20', venue: 'Test Ground',
+    scheduledAt: '2026-12-24T12:00:00Z', status, lastEventSequence: 1,
+    teamA: { _id: 'a', name: 'India', shortName: 'IND' },
+    teamB: { _id: 'b', name: 'England', shortName: 'ENG' },
+    teamAPlayingXI: [], teamBPlayingXI: [],
+    currentInnings: status === 'live' || status === 'paused' ? 1 : null,
+    innings: status === 'scheduled' ? [] : [{ battingTeam: 'a', bowlingTeam: 'b', runs: 15,
+      wickets: 1, legalBalls: 8, inningsNumber: 1, target: null }],
+    result: { type: null, winnerTeamId: null, summary: status === 'completed' ? 'India won' : '' },
+  }
+}
+const listing = (items: Match[]) => ({ data: { data: {
+  items, pagination: { total: items.length, totalPages: 1, page: 1, limit: 9 },
+} } })
+function open(path = '/') {
+  render(<MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/" element={<HomePage />} />
+    <Route path="/matches/:matchId" element={<MatchDetailsPage />} />
+  </Routes></MemoryRouter>)
+}
+beforeEach(() => {
+  state.status = 'connected'
+  state.rooms.clear()
+  get.mockReset()
+  get.mockResolvedValue(listing([fixture()]))
+})
+afterEach(cleanup)
+
+it('shows the list and opens match details', async () => {
+  open()
+  expect(screen.getByText('Loading match data')).toBeTruthy()
+  expect(await screen.findByText('15/1')).toBeTruthy()
+  expect(screen.getByText('1.2 ov')).toBeTruthy()
+  get.mockResolvedValueOnce({ data: { data: { match: fixture() } } })
+  fireEvent.click(screen.getByText('View match'))
+  expect(await screen.findByText('Match information')).toBeTruthy()
+  expect(screen.getByText('Batting')).toBeTruthy()
+  expect(screen.getByText('Bowling')).toBeTruthy()
+})
+
+it.each([['Upcoming', 'scheduled'], ['Live', 'live'], ['Completed', 'completed']])(
+  'uses the server filter for %s', async (name, status) => {
+    open()
+    await screen.findByText('Series opener')
+    fireEvent.click(screen.getByRole('button', { name }))
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/matches', expect.objectContaining({
+      params: expect.objectContaining({ status, page: 1, limit: 9 }),
+    })))
+  },
+)
+
+it('renders scheduled, paused, cancelled and completed states distinctly', async () => {
+  get.mockResolvedValue(listing((['scheduled','paused','cancelled','completed'] as const)
+    .map((s, i) => ({ ...fixture(s), _id: String(i) }))))
+  open()
+  expect(await screen.findByText('Scheduled start')).toBeTruthy()
+  expect(screen.getByText('Play paused')).toBeTruthy()
+  expect(screen.getByText('Match cancelled')).toBeTruthy()
+  expect(screen.getByText('India won')).toBeTruthy()
+})
+
+it('limits subscriptions to six unique matches including the feature', async () => {
+  get.mockResolvedValue(listing(Array.from({ length: 9 }, (_, i) => ({ ...fixture(), _id: String(i) }))))
+  open()
+  await screen.findByText('9 matches')
+  expect(state.rooms.size).toBe(6)
+})
+
+it('recovers from a failed list request to an empty state', async () => {
+  get.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(listing([]))
+  open()
+  fireEvent.click(await screen.findByText('Retry'))
+  expect(await screen.findByText('No matches yet')).toBeTruthy()
+})
+
+it('rejects malformed IDs before fetching', () => {
+  open('/matches/not-valid')
+  expect(screen.getByText('Invalid match ID')).toBeTruthy()
+  expect(get).not.toHaveBeenCalled()
+})
+
+it('distinguishes missing matches', async () => {
+  get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 404 } })
+  open('/matches/' + id)
+  expect(await screen.findByText('Match not found')).toBeTruthy()
+})
+
+it('warns about stale scores while disconnected', async () => {
+  state.status = 'disconnected'
+  open()
+  expect(await screen.findByText(/Last known score/)).toBeTruthy()
+})
+
+it('falls back to team initials if a logo fails', () => {
+  const { container } = render(<TeamBadge team={{ ...fixture().teamA, logoUrl: '/missing.png' }} />)
+  fireEvent.error(container.querySelector('img')!)
+  expect(screen.getByText('IND')).toBeTruthy()
+})
+
+it('retains authoritative chase rates and player IDs', () => {
+  const initial = snapshot({
+    matchId: id, title: '', status: 'live', currentInnings: 2, currentScore: null,
+    currentOvers: null, currentRunRate: null, requiredRunRate: null, runsRequired: null,
+    remainingLegalBalls: null, target: null, currentStriker: null, nonStriker: null, currentBowler: null,
+    recentDeliveries: [], lastEventSequence: 0, result: { type: null, winner: null, summary: '' },
+  }, null)
+  const updated = applyEvent(initial, { type: 'match:score:update', payload: {
+    matchId: id, matchVersion: 2, sequenceNumber: 1, inningsNumber: 2, status: 'live',
+    strikerId: 'player', nonStrikerId: null, currentBowlerId: null, timestamp: '',
+    score: { runs: 2, wickets: 0, legalBalls: 1, overs: 0.1, target: 88, currentRunRate: 12,
+      requiredRunRate: 4.34, runsRequired: 86, remainingLegalBalls: 119 },
+  } })
+  expect(updated).toMatchObject({ currentStriker: { id: 'player' }, runsRequired: 86, requiredRunRate: 4.34 })
+})
+
+it('renders bounded chronological extras and wicket labels', () => {
+  const recentDeliveries = Array.from({ length: 8 }, (_, i) => ({
+    sequenceNumber: i + 1, inningsNumber: 1 as const, commentary: '', deliveryNotation: '0.' + i,
+    wicket: { isWicket: i === 7 }, runs: { total: 1, offBat: 0, extras: { wides: +(i === 5), noBalls: +(i === 6) } },
+  }))
+  render(<RecentDeliveries match={{ matchId: id, recentDeliveries }} />)
+  const items = screen.getAllByRole('listitem')
+  expect(items).toHaveLength(6)
+  expect(items[3]?.textContent).toContain('Wide')
+  expect(items[4]?.textContent).toContain('No ball')
+  expect(items[5]?.textContent).toContain('Wicket')
+})

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 360" fill="none">
+  <defs>
+    <radialGradient id="leather" cx=".32" cy=".19" r=".83">
+      <stop stop-color="#ff8a70"/><stop offset=".32" stop-color="#ef4546"/>
+      <stop offset=".8" stop-color="#9e1833"/><stop offset="1" stop-color="#430e25"/>
+    </radialGradient>
+    <linearGradient id="wood"><stop stop-color="#137559"/><stop offset=".35" stop-color="#8cede0"/><stop offset="1" stop-color="#12866e"/></linearGradient>
+    <path id="stump" d="M0 300V10Q9 0 18 10V300Z" fill="url(#wood)"/>
+    <path id="curve" d="M-88 0Q0 37 88 0"/>
+    <clipPath id="ball"><circle r="88"/></clipPath>
+  </defs>
+  <g stroke="#67f7bc" stroke-opacity=".12">
+    <circle cx="315" cy="165" r="155"/><circle cx="315" cy="165" r="183"/>
+    <circle cx="315" cy="165" r="240"/><path d="M16 315L450 122M75 330L450 162M16 182L425 0"/>
+  </g>
+  <g transform="translate(305 65) rotate(14)">
+    <use href="#stump"/><use href="#stump" x="50"/><use href="#stump" x="100"/>
+    <g stroke="#87dcca" stroke-width="8" stroke-linecap="round">
+      <path d="M10 -14L53 -30M63 -21L106 -7"/>
+    </g>
+    <path stroke="#082e32" stroke-width="9" stroke-dasharray="18 32" d="M0 43H119M0 60H119"/>
+  </g>
+  <g transform="translate(235 190) rotate(-54)">
+    <circle r="88" fill="url(#leather)"/>
+    <g clip-path="url(#ball)">
+      <use href="#curve" stroke="#5d1128" stroke-width="5"/>
+      <g stroke="#ffe7c8" stroke-width="2.5" stroke-dasharray="4 3">
+        <use href="#curve" y="-14"/><use href="#curve" y="-9"/><use href="#curve" y="-4"/>
+        <use href="#curve" y="4"/><use href="#curve" y="9"/><use href="#curve" y="14"/>
+      </g>
+    </g>
+  </g>
+</svg>

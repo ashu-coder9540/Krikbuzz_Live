@@ -4,6 +4,8 @@ import GuestRoute from './components/GuestRoute'
 import ProtectedRoute from './components/ProtectedRoute'
 import MainLayout from './layouts/MainLayout'
 import HomePage from './pages/HomePage'
+import MatchDetailsPage from './pages/MatchDetailsPage'
+import LiveMatchTestPage from './pages/LiveMatchTestPage'
 import AdminPage from './pages/AdminPage'
 import Login from './pages/Login'
 import NotFoundPage from './pages/NotFoundPage'
@@ -15,6 +17,9 @@ function App() {
     <Routes>
       <Route element={<MainLayout />}>
         <Route index element={<HomePage />} />
+        <Route path="matches" element={<HomePage />} />
+        <Route path="matches/:matchId" element={<MatchDetailsPage />} />
+        {import.meta.env.DEV && <Route path="dev/live-match" element={<LiveMatchTestPage />} />}
         <Route element={<GuestRoute />}>
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />

@@ -9,7 +9,7 @@ function Footer() {
           <Activity aria-hidden="true" className="text-accent-400" size={17} />
           Krikbuzz Live
         </Link>
-        <p>Real-time cricket, built around the game.</p>
+        <p>Simulated cricket matches · No real-world scores</p>
       </div>
     </footer>
   )

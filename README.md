@@ -362,7 +362,7 @@ The engine currently covers MVP T20 innings, legal and illegal deliveries,
 extras, wickets, strike rotation, innings completion, and win/tie
 calculation. Database persistence, seeded match simulation, and match/team
 REST APIs (including scorecard, summary, statistics, and commentary reads) are
-implemented in separate services. Socket.IO remains a future task.
+implemented in separate services. Socket.IO broadcasts committed updates.
 
 ### Automatic Match Simulation
 
@@ -564,26 +564,39 @@ calculation formulas, and unsupported MVP statistics.
 
 ## ⚡ WebSocket Communication
 
-The backend provides the shared Socket.IO HTTP server, `connection:ping`,
-and public match-room join/leave events. Production cricket event names remain
-planned and are not broadcast yet:
+Start the backend and frontend with `npm run dev` in each directory.
+Open [the match centre](http://localhost:5173/matches) to browse simulated
+T20 matches. The home route shows the same dashboard. Select any match
+to open its public scoreboard at `/matches/:matchId`. No login is needed.
+The [development viewer](http://localhost:5173/dev/live-match) still accepts
+a match ID for debugging. Use a running simulation to see live updates.
+Set `VITE_SOCKET_URL` to the backend origin without `/api`.
 
-- match:join
-- match:leave
-- match:state
-- ball:update
-- score:update
-- commentary:update
-- prediction:opened
-- prediction:locked
-- prediction:resolved
-- leaderboard:update
-- chat:message
-- ai:summary
-- match:completed
+`SocketProvider` manages a shared Socket.IO connection. `useSocket()`
+reports connection state. `useLiveMatch(matchId)` subscribes to a room,
+loads the REST summary and applies committed updates. Reconnecting refreshes
+the snapshot and latest six deliveries. Full missed-event replay is pending.
+See the [Socket.IO guide](docs/socket-api.md) for examples and manual checks.
 
-Final event names and payloads will be documented
-after implementation.
+### Match dashboard (Day 3 Step 5)
+
+The dashboard loads nine matches per REST page. All includes paused,
+cancelled and innings-break matches. Live, Upcoming and Completed request
+`live`, `scheduled` and `completed` respectively. Filters and page numbers
+are in the URL. Times use the browser's time zone.
+
+`HomePage` and `useMatches` coordinate pagination, visibility and refreshing.
+`MatchCard` renders both featured and grid matches. `MatchDetailsPage`
+combines team and playing XI metadata with live snapshots. `LiveScoreboard`,
+`TeamBadge`, `RecentDeliveries` and `MatchStatusBadge` display server data.
+The responsive grid uses one column on phones, two on tablets and three
+on wide screens. Full scorecards and commentary are deferred to Step 6.
+
+Check both routes at 375, 768, 1024 and 1440 CSS pixels. Verify filters,
+keyboard navigation, a running chase, pause and resume, and offline warnings.
+Run `npm test`, `npm run lint`, `npm run typecheck` and `npm run build`
+in `frontend`. For the backend suite, configure a separate seeded
+`MONGODB_TEST_URI` with replica set support before running `npm test`.
 
 ## 🔒 Security
 
@@ -637,8 +650,7 @@ npm run build
 Day 2 Step 8 verification completed: the backend suite passed 53 tests across
 4 test files. TypeScript typecheck and the production build passed. The
 available frontend ESLint check also passed. The backend package has no
-dedicated backend lint script. Socket.IO, prediction, chat, and AI coverage
-remain future work.
+dedicated backend lint script. Day 3 adds Socket.IO server and React client tests.
 
 ## 📅 Six-Day Development Roadmap
 
@@ -646,7 +658,7 @@ remain future work.
 |-----|--------------------|--------|
 | Day 1 | Project Setup and Authentication | Completed |
 | Day 2 | Cricket Match Engine and REST APIs | Completed |
-| Day 3 | Real-Time Match Centre | Pending |
+| Day 3 | Real-Time Match Centre | In progress |
 | Day 4 | Predictions, Leaderboard and Chat | Pending |
 | Day 5 | AI Integration and UI Improvements | Pending |
 | Day 6 | Testing, Deployment and Submission | Pending |

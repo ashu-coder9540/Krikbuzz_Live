@@ -37,7 +37,7 @@ Verify the original challenge requirements before coding.
 |-----|--------|-----------------|--------|
 | 1 | Setup and Authentication | 15% | Completed |
 | 2 | Cricket Match Engine | 35% | Completed |
-| 3 | Real-Time Match Centre | 55% | Pending |
+| 3 | Real-Time Match Centre | 55% | In progress |
 | 4 | Predictions and Chat | 75% | Pending |
 | 5 | AI Integration and UI | 90% | Pending |
 | 6 | Testing and Deployment | 100% | Pending |
@@ -251,29 +251,35 @@ Estimated Time: 7-8 Hours
 
 ## Session 2 - Frontend Dashboard
 
-- [ ] Configure Socket.IO client.
-- [ ] Create reusable socket hooks.
-- [ ] Create homepage.
-- [ ] Create match listing page.
-- [ ] Create match cards.
-- [ ] Create live match page.
+- [x] Configure Socket.IO client.
+- [x] Create reusable socket hooks.
+- [x] Create homepage.
+- [x] Create match listing page.
+- [x] Create match cards.
+- [x] Create live match page.
 - [ ] Create scorecard component.
-- [ ] Create recent deliveries component.
+- [x] Create recent deliveries component.
 - [ ] Create commentary feed.
 - [ ] Display batting and bowling statistics.
-- [ ] Display current and required run rates.
+- [x] Display current and required run rates.
 
 ## Session 3 - Real-Time Integration
 
-- [ ] Connect frontend with match APIs.
-- [ ] Subscribe to live match events.
-- [ ] Update scores without refreshing.
-- [ ] Implement automatic reconnection.
+- [x] Connect frontend with match summary API.
+- [x] Subscribe to live match events.
+- [x] Update scores without refreshing.
+- [x] Implement automatic reconnection and room resubscription.
 - [ ] Recover missed events.
-- [ ] Prevent duplicate event application.
-- [ ] Clean up socket listeners.
-- [ ] Display connection status.
-- [ ] Add loading and error states.
+- [x] Prevent duplicate event application.
+- [x] Clean up socket listeners.
+- [x] Display connection status.
+- [x] Add loading and error states to the development viewer.
+
+Step 4 provides a public development viewer at `/dev/live-match`.
+Step 5 adds the public simulated match dashboard, filters, paginated cards
+and scoreboard at `/matches/:matchId`. Full scorecards and commentary
+remain in Step 6. Step 7 historical replay remains pending.
+Rejoining refreshes the summary and latest six deliveries.
 
 ## Testing
 
@@ -282,8 +288,8 @@ Estimated Time: 7-8 Hours
 - [ ] Test separate match rooms.
 - [ ] Disconnect and reconnect a client.
 - [ ] Verify missed-event recovery.
-- [ ] Verify duplicate event prevention.
-- [ ] Test frontend production build.
+- [x] Verify duplicate event prevention in hook tests.
+- [x] Test frontend production build.
 
 ## Copilot Prompt
 

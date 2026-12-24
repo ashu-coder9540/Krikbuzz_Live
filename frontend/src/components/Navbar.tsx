@@ -34,8 +34,8 @@ function Navbar() {
         </Link>
 
         <div className="hidden items-center gap-6 md:flex">
-          <Link to="/#match-centre" className={linkClass}>
-            Match centre
+          <Link to="/matches" className={linkClass}>
+            Matches
           </Link>
           {isAuthenticated ? (
             <>
@@ -84,8 +84,8 @@ function Navbar() {
 
         {menuOpen && (
           <div className="absolute inset-x-0 top-full z-20 flex flex-col gap-4 border-b border-white/10 bg-navy-950 px-6 py-5 shadow-xl md:hidden">
-            <Link className={linkClass} onClick={() => setMenuOpen(false)} to="/#match-centre">
-              Match centre
+            <Link className={linkClass} onClick={() => setMenuOpen(false)} to="/matches">
+              Matches
             </Link>
             {isAuthenticated ? (
               <>

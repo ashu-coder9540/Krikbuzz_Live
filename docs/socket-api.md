@@ -103,7 +103,88 @@ Contains the final result for a completed match.
 - MongoDB is the source of truth. REST APIs remain the recovery mechanism.
 - Broadcasting failure is logged and does not roll back the committed state.
 
+## React client (Day 3 Step 4)
+
+In `frontend/.env`, set `VITE_SOCKET_URL` to the backend origin and
+`VITE_API_URL` to its REST base including `/api`. If the socket URL is
+omitted, the client uses the page origin. Vite exposes these settings
+publicly. Never put credentials in them.
+
+`main.tsx` mounts one `SocketProvider` inside `AuthProvider`. The first
+consumer opens the shared client. The last consumer releases it. Public
+matches require no login. Socket failures do not change the REST session.
+
+```tsx
+import { useSocket } from './hooks/useSocket'
+import { useLiveMatch } from './hooks/useLiveMatch'
+
+function MatchReadout({ id }: { id: string }) {
+  const { status } = useSocket()
+  const { match, subscriptionStatus, needsResync, error } = useLiveMatch(id)
+  return (
+    <p>
+      {status} · {subscriptionStatus} · {match?.currentScore?.runs ?? '—'}
+      {needsResync && ' · Refresh required'} {error}
+    </p>
+  )
+}
+```
+
+`useSocket()` exposes the typed socket, connection status and error.
+`useLiveMatch(null)` leaves the previous room. Consumers with the same
+normalized ID share one external store, room membership and summary request.
+The last subscriber releases the room and its listeners after a microtask
+so React StrictMode can immediately reacquire it. Switching rooms cancels
+obsolete requests and ignores late acknowledgements.
+
+1. Register listeners before joining. Wait up to five seconds for the join acknowledgement.
+2. Read `data.summary` from `GET /api/matches/:id/summary`. Buffer up to 128 notifications during initialization.
+3. Reconcile by delivery sequence, event type and match version. REST supplies
+   `lastEventSequence` but no version, so version is unknown until observed
+   on the socket. A status change can have a null sequence.
+4. Use server score snapshots for totals. Ball events update commentary
+   and the six most recent deliveries. Wicket, over, innings and completion
+   events can share a sequence with a score update.
+
+On transport reconnection the client joins again and refreshes the summary.
+A sequence gap, older snapshot or buffer overflow can set `needsResync`.
+Leave and subscribe again for a fresh snapshot. The six-delivery window
+cannot reconstruct a longer outage. Full replay is deferred to Step 7.
+Without a REST version, relative ordering of same-sequence lifecycle
+changes and a concurrent summary cannot always be established.
+
+## Match dashboard (Day 3 Step 5)
+
+The public dashboard at `/` and `/matches` uses the existing provider and
+room manager. A live feature takes priority, followed by visible matches
+in play, paused or between innings. The dashboard requests at most six
+distinct rooms. Other cards use paginated REST data. A lower server limit
+can reject a join, in which case the card indicates interrupted updates.
+The list refreshes every 30 seconds while visible and when the tab returns.
+This also discovers scheduled starts outside the subscribed rooms.
+
+The detail route `/matches/:matchId` reads the match roster and innings
+from REST. Score snapshots supply rates, required runs, balls and active
+player IDs. Recent delivery chips use event IDs or match ID plus sequence.
+The connection indicator describes transport health. A match badge describes
+the last known lifecycle state. Interrupted updates are marked separately.
+
+Run `npm test` in `frontend` for dashboard and hook coverage. With a seeded
+backend, compare live cards with their scoreboards, pause a simulation,
+switch filters and temporarily disconnect the browser.
+
 ## Testing
+
+In `frontend`, run `npm test` for Vitest hook and page tests using jsdom,
+mocked socket events and mocked Axios responses. Run `npm run lint`,
+`npm run typecheck` and `npm run build` for frontend checks.
+
+To check manually, start both dev servers, open `/dev/live-match` in two
+tabs and subscribe to an existing live match ID. Compare scores, commentary
+and sequences. Leave in one tab and confirm the other keeps updating.
+Toggle the network offline and online to check rejoining. Switch to a
+different ID to verify isolation. The test route has no admin actions and
+is excluded from production routing.
 
 Run the official Socket.IO client integration suite:
 
