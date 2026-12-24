@@ -390,6 +390,46 @@ Scheduler configuration:
 The in-memory scheduler is designed for a single backend process. It is
 not a distributed scheduler and does not claim multi-instance safety.
 
+### Socket.IO Server Setup
+
+The backend shares one Node.js HTTP server between Express REST APIs and
+Socket.IO. The WebSocket URL is the backend origin:
+
+```text
+http://localhost:5000
+```
+
+For production, use the deployed backend HTTPS/WSS origin in
+`SOCKET_ALLOWED_ORIGINS` or `CLIENT_URL`. Wildcard origins are not used.
+Socket.IO allows anonymous public connections in this setup. Privileged
+socket operations are not implemented or exposed at this stage.
+
+Socket environment variables:
+
+```env
+SOCKET_ALLOWED_ORIGINS=http://localhost:5173
+SOCKET_MAX_CONNECTIONS=1000
+SOCKET_PING_INTERVAL_MS=25000
+SOCKET_PING_TIMEOUT_MS=20000
+```
+
+The initial typed test event is:
+
+- Client emits `connection:ping`
+- Server acknowledges with `{ ok: true, serverTimestamp }`
+
+Run the official Socket.IO client integration test:
+
+```bash
+cd backend
+npm run test:sockets
+```
+
+A compatible client can connect with polling and WebSocket transports and
+send `connection:ping` using an acknowledgement callback. Match rooms,
+cricket event broadcasting, authenticated socket actions and Socket.IO
+reconnection recovery are not implemented by this Step 1 setup.
+
 ### 3. Frontend Setup
 
 Open another terminal:
@@ -431,10 +471,9 @@ calculation formulas, and unsupported MVP statistics.
 
 ## ⚡ WebSocket Communication
 
-Socket.IO will be used for event-driven communication
-between the backend and connected clients.
-
-Planned events include:
+The backend currently provides the shared Socket.IO HTTP server and
+`connection:ping` connection test. Match-room and cricket event names remain
+planned and are not broadcast yet:
 
 - match:join
 - match:leave

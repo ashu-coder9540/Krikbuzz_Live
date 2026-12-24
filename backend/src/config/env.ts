@@ -48,6 +48,22 @@ const environmentSchema = z.object({
     .int()
     .positive()
     .default(defaultAuthRateLimitMax),
+  SOCKET_ALLOWED_ORIGINS: optionalApiKey,
+  SOCKET_MAX_CONNECTIONS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(1_000),
+  SOCKET_PING_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(25_000),
+  SOCKET_PING_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(20_000),
   ADMIN_NAME: z.string().trim().min(2).optional(),
   ADMIN_EMAIL: z.string().trim().email().optional(),
   ADMIN_PASSWORD: z.string().optional(),

@@ -235,7 +235,10 @@ Estimated Time: 7-8 Hours
 
 ## Session 1 - Socket.IO Backend
 
-- [ ] Configure Socket.IO server.
+- [x] Configure Socket.IO server on the shared HTTP server.
+- [x] Add typed ping/pong connection verification.
+- [x] Add origin, transport, heartbeat and connection limits.
+- [x] Integrate Socket.IO into graceful shutdown.
 - [ ] Implement socket authentication.
 - [ ] Implement match-specific rooms.
 - [ ] Implement room join and leave.

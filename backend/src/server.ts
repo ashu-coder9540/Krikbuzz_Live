@@ -1,10 +1,14 @@
 import 'dotenv/config'
-import type { Server } from 'node:http'
+import { createServer, type Server } from 'node:http'
 import mongoose from 'mongoose'
 import app from './app.js'
 import { connectDB } from './config/db.js'
 import { env } from './config/env.js'
 import { simulationManager } from './simulator/simulation-runtime.js'
+import {
+  closeSocketServer,
+  initializeSocketServer,
+} from './sockets/socket-server.js'
 
 let httpServer: Server | undefined
 let shutdownStarted = false
@@ -25,7 +29,20 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
     shutdownFailed = true
   }
 
+  try {
+    await closeSocketServer()
+  } catch {
+    console.error('Socket.IO server failed to close cleanly')
+    shutdownFailed = true
+  }
+
   if (httpServer) {
+    if (!httpServer.listening) {
+      console.info('HTTP server closed')
+    }
+  }
+
+  if (httpServer?.listening) {
     try {
       await new Promise<void>((resolve, reject) => {
         httpServer?.close((error) => {
@@ -73,7 +90,10 @@ async function startServer(): Promise<void> {
     return
   }
 
-  httpServer = app.listen(env.PORT, () => {
+  httpServer = createServer(app)
+  initializeSocketServer(httpServer)
+
+  httpServer.listen(env.PORT, () => {
     console.info(`Krikbuzz Live API listening on port ${env.PORT}`)
     void simulationManager.recoverPersistedMatches()
       .then((count) => {
