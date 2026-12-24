@@ -6,6 +6,7 @@ import { Player } from '../models/player.model.js'
 import { MatchPersistenceService } from './match-persistence.service.js'
 import { simulationManager } from '../simulator/simulation-runtime.js'
 import { MatchEventHistoryService } from './match-event-history.service.js'
+import { matchBroadcaster } from '../sockets/match-broadcaster.js'
 
 export interface CreateMatchInput {
   title: string
@@ -172,48 +173,81 @@ export class MatchService {
   }
 
   async startMatch(id: string) {
-    const match = await Match.findById(id).lean().exec()
-    if (!match) throw new AppError('Match not found', 404)
-    if (match.status !== 'scheduled') {
+    const scheduledMatch = await Match.findById(id).lean().exec()
+    if (!scheduledMatch) throw new AppError('Match not found', 404)
+    if (scheduledMatch.status !== 'scheduled') {
       throw new AppError('Only scheduled matches can be started', 409)
     }
 
     const started = await simulationManager.start(id)
     if (!started) throw new AppError('Match could not be started', 409)
-    return this.getMatch(id)
+    const match = await this.getMatch(id)
+    matchBroadcaster.publishLifecycle(
+      id,
+      match.status,
+      Number(match.__v ?? 0),
+      match.result
+        ? {
+            type: match.result.type,
+            winnerTeamId: match.result.winnerTeamId
+              ? String(match.result.winnerTeamId)
+              : null,
+            summary: match.result.summary,
+          }
+        : null,
+    )
+    return match
   }
 
   async pauseMatch(id: string) {
-    const match = await Match.findById(id).lean().exec()
-    if (!match) throw new AppError('Match not found', 404)
-    if (match.status !== 'live' && match.status !== 'innings_break') {
+    const currentMatch = await Match.findById(id).lean().exec()
+    if (!currentMatch) throw new AppError('Match not found', 404)
+    if (currentMatch.status !== 'live' && currentMatch.status !== 'innings_break') {
       throw new AppError('Only live or innings-break matches can be paused', 409)
     }
     await simulationManager.pause(id)
-    return this.getMatch(id)
+    const updatedMatch = await this.getMatch(id)
+    matchBroadcaster.publishLifecycle(
+      id,
+      updatedMatch.status,
+      Number(updatedMatch.__v ?? 0),
+    )
+    return updatedMatch
   }
 
   async resumeMatch(id: string) {
-    const match = await Match.findById(id).lean().exec()
-    if (!match) throw new AppError('Match not found', 404)
-    if (match.status !== 'paused') {
+    const currentMatch = await Match.findById(id).lean().exec()
+    if (!currentMatch) throw new AppError('Match not found', 404)
+    if (currentMatch.status !== 'paused') {
       throw new AppError('Only paused matches can be resumed', 409)
     }
     const resumed = await simulationManager.resume(id)
     if (!resumed) throw new AppError('Match could not be resumed', 409)
-    return this.getMatch(id)
+    const updatedMatch = await this.getMatch(id)
+    matchBroadcaster.publishLifecycle(
+      id,
+      updatedMatch.status,
+      Number(updatedMatch.__v ?? 0),
+    )
+    return updatedMatch
   }
 
   async cancelMatch(id: string) {
-    const match = await Match.findById(id).lean().exec()
-    if (!match) throw new AppError('Match not found', 404)
-    if (match.status === 'completed' || match.status === 'cancelled') {
+    const currentMatch = await Match.findById(id).lean().exec()
+    if (!currentMatch) throw new AppError('Match not found', 404)
+    if (currentMatch.status === 'completed' || currentMatch.status === 'cancelled') {
       throw new AppError('Completed or cancelled matches cannot be cancelled', 409)
     }
     const cancelled = await this.persistence.cancelMatch(id)
     await simulationManager.stop(id)
     if (!cancelled) throw new AppError('Match could not be cancelled', 409)
-    return this.getMatch(id)
+    const match = await this.getMatch(id)
+    matchBroadcaster.publishLifecycle(
+      id,
+      match.status,
+      Number(match.__v ?? 0),
+    )
+    return match
   }
 
   async getEvents(

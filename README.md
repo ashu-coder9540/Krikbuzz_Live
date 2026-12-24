@@ -508,6 +508,21 @@ by this Step 2.
 HTTP tools such as Thunder Client and Postman can test REST compatibility,
 but they cannot exercise Socket.IO room membership or acknowledgements.
 
+### Real-time Score Broadcasting
+
+After a delivery transaction commits, the backend emits:
+
+- `match:ball`
+- `match:score:update`
+- `match:wicket` when applicable
+- `match:over:complete` for completed overs
+- `match:innings:complete` for innings completion
+- `match:status:update` for lifecycle/completion status
+- `match:complete` for the final match result
+
+Payload schemas and delivery guarantees are documented in
+[docs/socket-api.md](docs/socket-api.md).
+
 ### 3. Frontend Setup
 
 Open another terminal:

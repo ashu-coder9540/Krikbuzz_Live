@@ -4,6 +4,15 @@ import { z } from 'zod'
 import { env } from '../config/env.js'
 import { Match } from '../models/match.model.js'
 import { matchRoomName, normalizeMatchId } from './match-room.js'
+import type {
+  MatchBallPayload,
+  MatchCompletePayload,
+  MatchInningsCompletePayload,
+  MatchOverCompletePayload,
+  MatchScoreUpdatePayload,
+  MatchStatusUpdatePayload,
+  MatchWicketPayload,
+} from './match-broadcast.types.js'
 
 export interface ConnectionPong {
   ok: true
@@ -54,6 +63,13 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
   'connection:ready': (payload: { serverTimestamp: string }) => void
+  'match:score:update': (payload: MatchScoreUpdatePayload) => void
+  'match:ball': (payload: MatchBallPayload) => void
+  'match:wicket': (payload: MatchWicketPayload) => void
+  'match:over:complete': (payload: MatchOverCompletePayload) => void
+  'match:innings:complete': (payload: MatchInningsCompletePayload) => void
+  'match:status:update': (payload: MatchStatusUpdatePayload) => void
+  'match:complete': (payload: MatchCompletePayload) => void
   'test:room-message': (payload: {
     matchId: string
     room: string

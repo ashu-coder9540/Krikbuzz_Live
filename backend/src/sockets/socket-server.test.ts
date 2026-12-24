@@ -13,6 +13,7 @@ import {
   type ConnectionPong,
 } from './socket-server.js'
 import { matchRoomName, normalizeMatchId } from './match-room.js'
+import { matchBroadcaster } from './match-broadcaster.js'
 
 let httpServer: HttpServer | undefined
 const clients: ClientSocket[] = []
@@ -316,5 +317,270 @@ describe('Socket.IO server setup', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(server?.sockets.adapter.rooms.get(`match:${matchId}`)?.has(socketId))
       .not.toBe(true)
+  })
+
+  it('broadcasts committed delivery snapshots only to the match room', async () => {
+    const matchId = '507f1f77bcf86cd799439444'
+    const otherMatchId = '507f1f77bcf86cd799439445'
+    mockExistingMatches([matchId, otherMatchId])
+    const url = await listen()
+    const clientA = await connectClient(url)
+    const clientB = await connectClient(url)
+    const unrelatedClient = await connectClient(url)
+
+    expect((await emitAck(clientA, 'match:join', { matchId })).success).toBe(true)
+    expect((await emitAck(clientB, 'match:join', { matchId })).success).toBe(true)
+    expect((await emitAck(unrelatedClient, 'match:join', { matchId: otherMatchId })).success)
+      .toBe(true)
+
+    const ballPayloads: any[] = []
+    const scorePayloads: any[] = []
+    const wicketPayloads: any[] = []
+    const overPayloads: any[] = []
+    const inningsPayloads: any[] = []
+    const completePayloads: any[] = []
+
+    for (const client of [clientA, clientB]) {
+      client.on('match:ball', (payload) => ballPayloads.push(payload))
+      client.on('match:score:update', (payload) => scorePayloads.push(payload))
+      client.on('match:wicket', (payload) => wicketPayloads.push(payload))
+      client.on('match:over:complete', (payload) => overPayloads.push(payload))
+      client.on('match:innings:complete', (payload) => inningsPayloads.push(payload))
+      client.on('match:complete', (payload) => completePayloads.push(payload))
+    }
+
+    let unrelatedReceived = 0
+    unrelatedClient.on('match:ball', () => {
+      unrelatedReceived += 1
+    })
+
+    const batterId = '507f1f77bcf86cd799439501'
+    const bowlerId = '507f1f77bcf86cd799439502'
+    const innings = {
+      inningsNumber: 2 as const,
+      battingTeam: matchId,
+      bowlingTeam: otherMatchId,
+      runs: 101,
+      wickets: 10,
+      legalBalls: 6,
+      striker: null,
+      nonStriker: null,
+      currentBowler: bowlerId,
+      previousBowler: null,
+      extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
+      battingStats: [],
+      bowlingStats: [],
+      target: 101,
+      isCompleted: true,
+      battingOrder: [batterId],
+      nextBatterIndex: 1,
+      currentOverBowlerRuns: 0,
+      currentOverLegalBalls: 0,
+    }
+
+    matchBroadcaster.publish({
+      type: 'ball.committed',
+      matchId,
+      result: {
+        match: {
+          matchId,
+          format: 'T20',
+          status: 'completed',
+          teamA: matchId,
+          teamB: otherMatchId,
+          teamAPlayingXI: [batterId],
+          teamBPlayingXI: [bowlerId],
+          innings: [
+            {
+              inningsNumber: 1,
+              battingTeam: matchId,
+              bowlingTeam: otherMatchId,
+              runs: 100,
+              wickets: 10,
+              legalBalls: 120,
+              striker: null,
+              nonStriker: null,
+              currentBowler: null,
+              previousBowler: null,
+              extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
+              battingStats: [],
+              bowlingStats: [],
+              target: null,
+              isCompleted: true,
+              battingOrder: [batterId],
+              nextBatterIndex: 1,
+              currentOverBowlerRuns: 0,
+              currentOverLegalBalls: 0,
+            },
+            innings,
+          ],
+          currentInnings: null,
+          maxOvers: 20,
+          lastEventSequence: 121,
+          result: {
+            type: 'win',
+            winnerTeamId: matchId,
+            summary: 'Match completed',
+          },
+        },
+        event: {
+          sequenceNumber: 121,
+          inningsNumber: 2,
+          overNumber: 0,
+          ballNumber: 1,
+          batterId,
+          bowlerId,
+          runsOffBat: 1,
+          extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
+          totalRuns: 1,
+          isLegalDelivery: true,
+          wicket: {
+            isWicket: true,
+            dismissalType: 'bowled',
+            dismissedPlayerId: batterId,
+          },
+          commentary: 'A wicket completes the chase.',
+        },
+        eventDocumentId: 'event-document-id',
+        matchVersion: 55,
+        timestamp: '2026-12-24T18:30:00.000Z',
+        inningsCompleted: true,
+        matchCompleted: true,
+      },
+    })
+
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(ballPayloads).toHaveLength(2)
+    expect(scorePayloads).toHaveLength(2)
+    expect(wicketPayloads).toHaveLength(2)
+    expect(overPayloads).toHaveLength(2)
+    expect(inningsPayloads).toHaveLength(2)
+    expect(completePayloads).toHaveLength(2)
+    expect(ballPayloads[0]).toMatchObject({
+      matchId,
+      eventId: `sim-${matchId}-121`,
+      matchVersion: 55,
+      sequenceNumber: 121,
+      inningsNumber: 2,
+      deliveryNotation: '0.1',
+      commentary: 'A wicket completes the chase.',
+    })
+    expect(scorePayloads[0]).toMatchObject({
+      matchId,
+      matchVersion: 55,
+      sequenceNumber: 121,
+      status: 'completed',
+    })
+    expect(unrelatedReceived).toBe(0)
+  })
+
+  it('broadcasts pause resume cancel lifecycle status updates in the match room', async () => {
+    const matchId = '507f1f77bcf86cd799439446'
+    mockExistingMatches([matchId])
+    const url = await listen()
+    const client = await connectClient(url)
+    expect((await emitAck(client, 'match:join', { matchId })).success).toBe(true)
+
+    const statuses: any[] = []
+    client.on('match:status:update', (payload) => statuses.push(payload))
+
+    matchBroadcaster.publishLifecycle(matchId, 'paused', 20)
+    matchBroadcaster.publishLifecycle(matchId, 'live', 21)
+    matchBroadcaster.publishLifecycle(matchId, 'cancelled', 22)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    expect(statuses.map((payload) => payload.status)).toEqual([
+      'paused',
+      'live',
+      'cancelled',
+    ])
+    expect(statuses.every((payload) =>
+      payload.matchId === matchId &&
+      payload.sequenceNumber === null &&
+      typeof payload.matchVersion === 'number'
+    )).toBe(true)
+  })
+
+  it('broadcasts wide deliveries with non-legal ball metadata', async () => {
+    const matchId = '507f1f77bcf86cd799439447'
+    mockExistingMatches([matchId])
+    const url = await listen()
+    const client = await connectClient(url)
+    expect((await emitAck(client, 'match:join', { matchId })).success).toBe(true)
+
+    const balls: any[] = []
+    client.on('match:ball', (payload) => balls.push(payload))
+
+    matchBroadcaster.publish({
+      type: 'ball.committed',
+      matchId,
+      result: {
+        match: {
+          matchId,
+          format: 'T20',
+          status: 'live',
+          teamA: matchId,
+          teamB: '507f1f77bcf86cd799439448',
+          teamAPlayingXI: [],
+          teamBPlayingXI: [],
+          innings: [{
+            inningsNumber: 1,
+            battingTeam: matchId,
+            bowlingTeam: '507f1f77bcf86cd799439448',
+            runs: 1,
+            wickets: 0,
+            legalBalls: 0,
+            striker: null,
+            nonStriker: null,
+            currentBowler: null,
+            previousBowler: null,
+            extras: { wides: 1, noBalls: 0, byes: 0, legByes: 0 },
+            battingStats: [],
+            bowlingStats: [],
+            target: null,
+            isCompleted: false,
+            battingOrder: [],
+            nextBatterIndex: 0,
+            currentOverBowlerRuns: 0,
+            currentOverLegalBalls: 0,
+          }],
+          currentInnings: 1,
+          maxOvers: 20,
+          lastEventSequence: 1,
+          result: { type: null, winnerTeamId: null, summary: '' },
+        },
+        event: {
+          sequenceNumber: 1,
+          inningsNumber: 1,
+          overNumber: 0,
+          ballNumber: 1,
+          batterId: '507f1f77bcf86cd799439449',
+          bowlerId: '507f1f77bcf86cd799439450',
+          runsOffBat: 0,
+          extras: { wides: 1, noBalls: 0, byes: 0, legByes: 0 },
+          totalRuns: 1,
+          isLegalDelivery: false,
+          wicket: { isWicket: false },
+          commentary: 'Wide delivery.',
+        },
+        eventDocumentId: 'wide-event-document',
+        matchVersion: 7,
+        timestamp: '2026-12-24T18:31:00.000Z',
+        inningsCompleted: false,
+        matchCompleted: false,
+      },
+    })
+
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(balls).toHaveLength(1)
+    expect(balls[0]).toMatchObject({
+      matchId,
+      matchVersion: 7,
+      sequenceNumber: 1,
+      isLegalDelivery: false,
+      extras: { wides: 1, noBalls: 0, byes: 0, legByes: 0 },
+      totalRuns: 1,
+      commentary: 'Wide delivery.',
+    })
   })
 })

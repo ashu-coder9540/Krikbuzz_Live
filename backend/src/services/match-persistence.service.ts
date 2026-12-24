@@ -26,6 +26,8 @@ export interface CommittedSimulationResult {
   match: ScoringMatchState
   event: ValidatedScoringEvent
   eventDocumentId: string
+  matchVersion: number
+  timestamp: string
   inningsCompleted: boolean
   matchCompleted: boolean
 }
@@ -464,6 +466,11 @@ export class MatchPersistenceService {
           match: scoringResult.match,
           event,
           eventDocumentId: String(firstDocument._id),
+          matchVersion: match.__v + 1,
+          timestamp:
+            firstDocument.createdAt instanceof Date
+              ? firstDocument.createdAt.toISOString()
+              : new Date().toISOString(),
           inningsCompleted: scoringResult.inningsCompleted,
           matchCompleted: scoringResult.matchCompleted,
         }

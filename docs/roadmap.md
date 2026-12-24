@@ -242,9 +242,9 @@ Estimated Time: 7-8 Hours
 - [ ] Implement socket authentication.
 - [x] Implement match-specific rooms.
 - [x] Implement room join and leave.
-- [ ] Broadcast match state.
-- [ ] Broadcast persisted ball events.
-- [ ] Broadcast score updates.
+- [x] Broadcast match state.
+- [x] Broadcast persisted ball events.
+- [x] Broadcast score updates.
 - [ ] Implement sequence-based event recovery.
 - [ ] Handle socket disconnections.
 - [ ] Validate socket payloads.
