@@ -1,26 +1,73 @@
 import type { Server as HttpServer } from 'node:http'
 import { Server } from 'socket.io'
+import { z } from 'zod'
 import { env } from '../config/env.js'
+import { Match } from '../models/match.model.js'
+import { matchRoomName, normalizeMatchId } from './match-room.js'
 
 export interface ConnectionPong {
   ok: true
   serverTimestamp: string
 }
 
+export interface MatchSubscriptionAck {
+  success: boolean
+  data?: {
+    matchId: string
+    room: string
+  }
+  error?: {
+    code: string
+    message: string
+  }
+}
+
+export interface TestRoomBroadcastAck {
+  success: boolean
+  error?: {
+    code: string
+    message: string
+  }
+}
+
+export type MatchJoinResult =
+  | { success: true }
+  | { success: false; code: string; message: string }
+
 export interface ClientToServerEvents {
   'connection:ping': (
     acknowledge: (response: ConnectionPong) => void,
+  ) => void
+  'match:join': (
+    payload: unknown,
+    acknowledge: (response: MatchSubscriptionAck) => void,
+  ) => void
+  'match:leave': (
+    payload: unknown,
+    acknowledge: (response: MatchSubscriptionAck) => void,
+  ) => void
+  'test:room-broadcast': (
+    payload: unknown,
+    acknowledge: (response: TestRoomBroadcastAck) => void,
   ) => void
 }
 
 export interface ServerToClientEvents {
   'connection:ready': (payload: { serverTimestamp: string }) => void
+  'test:room-message': (payload: {
+    matchId: string
+    room: string
+    message: string
+  }) => void
 }
 
 export interface InterServerEvents {}
 
 export interface SocketData {
   connectedAt: string
+  matchSubscriptions: Set<string>
+  matchJoinPromises: Map<string, Promise<MatchJoinResult>>
+  matchEventWindows: Map<string, { startedAt: number; count: number }>
 }
 
 export type KrikbuzzSocketServer = Server<
@@ -42,6 +89,34 @@ function allowedOrigins(): string[] {
         .filter(Boolean)
     : [env.CLIENT_URL]
   return [...new Set(configured)]
+}
+
+const matchPayloadSchema = z
+  .object({
+    matchId: z.string().trim().min(1),
+  })
+  .strict()
+
+const testBroadcastPayloadSchema = z
+  .object({
+    matchId: z.string().trim().min(1),
+    message: z.string().trim().min(1).max(500),
+  })
+  .strict()
+
+function errorAck(code: string, message: string): MatchSubscriptionAck {
+  return { success: false, error: { code, message } }
+}
+
+function testErrorAck(code: string, message: string): TestRoomBroadcastAck {
+  return { success: false, error: { code, message } }
+}
+
+function acknowledgeJoin(
+  matchId: string,
+  room: string,
+): MatchSubscriptionAck {
+  return { success: true, data: { matchId, room } }
 }
 
 export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketServer {
@@ -72,11 +147,17 @@ export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketSe
   })
 
   server.use((socket, next) => {
-    if (server.engine.clientsCount > env.SOCKET_MAX_CONNECTIONS) {
+    if (server.engine.clientsCount >= env.SOCKET_MAX_CONNECTIONS) {
       next(new Error('Too many active connections'))
       return
     }
     socket.data.connectedAt = new Date().toISOString()
+    socket.data.matchSubscriptions = new Set<string>()
+    socket.data.matchJoinPromises = new Map<
+      string,
+      Promise<MatchJoinResult>
+    >()
+    socket.data.matchEventWindows = new Map<string, { startedAt: number; count: number }>()
     next()
   })
 
@@ -93,7 +174,192 @@ export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketSe
       })
     })
 
+    const isRateLimited = (eventName: string): boolean => {
+      const now = Date.now()
+      const current = socket.data.matchEventWindows.get(eventName)
+      if (
+        !current ||
+        now - current.startedAt >= env.SOCKET_MATCH_EVENT_WINDOW_MS
+      ) {
+        socket.data.matchEventWindows.set(eventName, { startedAt: now, count: 1 })
+        return false
+      }
+      if (current.count >= env.SOCKET_MATCH_EVENT_MAX) {
+        return true
+      }
+      current.count += 1
+      return false
+    }
+
+    socket.on('match:join', async (payload, acknowledge) => {
+      if (isRateLimited('match:join')) {
+        acknowledge(errorAck(
+          'RATE_LIMITED',
+          'Match subscription requests are temporarily rate limited',
+        ))
+        return
+      }
+
+      const parsed = matchPayloadSchema.safeParse(payload)
+      if (!parsed.success) {
+        acknowledge(errorAck(
+          'INVALID_PAYLOAD',
+          'Payload must contain only a valid matchId string',
+        ))
+        return
+      }
+
+      const matchId = normalizeMatchId(parsed.data.matchId)
+      if (!matchId) {
+        acknowledge(errorAck(
+          'INVALID_MATCH_ID',
+          'A valid MongoDB ObjectId is required',
+        ))
+        return
+      }
+
+      const room = matchRoomName(matchId)
+      if (socket.data.matchSubscriptions.has(matchId)) {
+        acknowledge(acknowledgeJoin(matchId, room))
+        return
+      }
+
+      const pending = socket.data.matchJoinPromises.get(matchId)
+      if (pending) {
+        const joined = await pending
+        acknowledge(joined.success
+          ? acknowledgeJoin(matchId, room)
+          : errorAck(joined.code, joined.message))
+        return
+      }
+
+      if (
+        socket.data.matchSubscriptions.size +
+          socket.data.matchJoinPromises.size >=
+        env.SOCKET_MATCH_SUBSCRIPTION_LIMIT
+      ) {
+        acknowledge(errorAck(
+          'SUBSCRIPTION_LIMIT',
+          'Match subscription limit reached',
+        ))
+        return
+      }
+
+      const joinPromise = (async (): Promise<MatchJoinResult> => {
+        try {
+          const match = await Match.exists({ _id: matchId })
+            .select('_id')
+            .lean()
+            .exec()
+          if (!match) {
+            return { success: false, code: 'MATCH_NOT_FOUND', message: 'Match not found' }
+          }
+          if (!socket.connected) {
+            return { success: false, code: 'SOCKET_DISCONNECTED', message: 'Socket disconnected during subscription' }
+          }
+          await socket.join(room)
+          socket.data.matchSubscriptions.add(matchId)
+          return { success: true }
+        } catch (error) {
+          console.error('Match join failed', {
+            socketId: socket.id,
+            matchId,
+            error: error instanceof Error ? error.message : 'Unknown error',
+          })
+          return { success: false, code: 'INTERNAL_ERROR', message: 'Unable to join match room' }
+        }
+      })()
+
+      socket.data.matchJoinPromises.set(matchId, joinPromise)
+      const joined = await joinPromise
+      if (socket.data.matchJoinPromises.get(matchId) === joinPromise) {
+        socket.data.matchJoinPromises.delete(matchId)
+      }
+
+      acknowledge(joined.success
+        ? acknowledgeJoin(matchId, room)
+        : errorAck(joined.code, joined.message))
+    })
+
+    socket.on('match:leave', async (payload, acknowledge) => {
+      if (isRateLimited('match:leave')) {
+        acknowledge(errorAck(
+          'RATE_LIMITED',
+          'Match leave requests are temporarily rate limited',
+        ))
+        return
+      }
+
+      const parsed = matchPayloadSchema.safeParse(payload)
+      if (!parsed.success) {
+        acknowledge(errorAck(
+          'INVALID_PAYLOAD',
+          'Payload must contain only a valid matchId string',
+        ))
+        return
+      }
+
+      const matchId = normalizeMatchId(parsed.data.matchId)
+      if (!matchId) {
+        acknowledge(errorAck(
+          'INVALID_MATCH_ID',
+          'A valid MongoDB ObjectId is required',
+        ))
+        return
+      }
+
+      const room = matchRoomName(matchId)
+      const pending = socket.data.matchJoinPromises.get(matchId)
+      if (pending) {
+        await pending
+      }
+      await socket.leave(room)
+      socket.data.matchSubscriptions.delete(matchId)
+      acknowledge(acknowledgeJoin(matchId, room))
+    })
+
+    if (env.NODE_ENV === 'test') {
+      socket.on('test:room-broadcast', (payload, acknowledge) => {
+        const parsed = testBroadcastPayloadSchema.safeParse(payload)
+        if (!parsed.success) {
+          acknowledge(testErrorAck(
+            'INVALID_PAYLOAD',
+            'Test room broadcast payload is invalid',
+          ))
+          return
+        }
+
+        const matchId = normalizeMatchId(parsed.data.matchId)
+        if (!matchId) {
+          acknowledge(testErrorAck(
+            'INVALID_MATCH_ID',
+            'A valid MongoDB ObjectId is required',
+          ))
+          return
+        }
+
+        const room = matchRoomName(matchId)
+        if (!socket.rooms.has(room)) {
+          acknowledge(testErrorAck(
+            'NOT_SUBSCRIBED',
+            'Socket is not subscribed to this match room',
+          ))
+          return
+        }
+
+        server.to(room).emit('test:room-message', {
+          matchId,
+          room,
+          message: parsed.data.message,
+        })
+        acknowledge({ success: true })
+      })
+    }
+
     socket.on('disconnect', (reason) => {
+      socket.data.matchSubscriptions.clear()
+      socket.data.matchJoinPromises.clear()
+      socket.data.matchEventWindows.clear()
       console.info(`Socket disconnected: ${socket.id} (${reason})`)
     })
   })

@@ -240,8 +240,8 @@ Estimated Time: 7-8 Hours
 - [x] Add origin, transport, heartbeat and connection limits.
 - [x] Integrate Socket.IO into graceful shutdown.
 - [ ] Implement socket authentication.
-- [ ] Implement match-specific rooms.
-- [ ] Implement room join and leave.
+- [x] Implement match-specific rooms.
+- [x] Implement room join and leave.
 - [ ] Broadcast match state.
 - [ ] Broadcast persisted ball events.
 - [ ] Broadcast score updates.

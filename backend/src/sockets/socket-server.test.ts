@@ -3,23 +3,28 @@ import { createServer, type Server as HttpServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import request from 'supertest'
 import { io as createSocketClient, type Socket as ClientSocket } from 'socket.io-client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import app from '../app.js'
+import { Match } from '../models/match.model.js'
 import {
   closeSocketServer,
   initializeSocketServer,
   tryGetSocketServer,
   type ConnectionPong,
 } from './socket-server.js'
+import { matchRoomName, normalizeMatchId } from './match-room.js'
 
 let httpServer: HttpServer | undefined
-let client: ClientSocket | undefined
+const clients: ClientSocket[] = []
 
 afterEach(async () => {
-  if (client?.connected) {
-    client.disconnect()
+  for (const client of clients) {
+    if (client.connected) {
+      client.disconnect()
+    }
   }
-  client = undefined
+  clients.length = 0
+  vi.restoreAllMocks()
 
   await closeSocketServer()
 
@@ -47,7 +52,58 @@ async function listen(): Promise<string> {
   return `http://127.0.0.1:${address.port}`
 }
 
+function mockExistingMatches(matchIds: string[]): void {
+  const existing = new Set(matchIds)
+  vi.spyOn(Match, 'exists').mockImplementation((filter: unknown) => {
+    const matchId = String((filter as { _id: unknown })._id)
+    return {
+      select: () => ({
+        lean: () => ({
+          exec: async () =>
+            existing.has(matchId) ? { _id: matchId } : null,
+        }),
+      }),
+    } as never
+  })
+}
+
+async function connectClient(url: string): Promise<ClientSocket> {
+  const client = createSocketClient(url, {
+    transports: ['websocket'],
+    reconnection: false,
+  })
+  clients.push(client)
+  await new Promise<void>((resolve, reject) => {
+    client.once('connect', () => resolve())
+    client.once('connect_error', reject)
+  })
+  return client
+}
+
+function emitAck(
+  client: ClientSocket,
+  event: 'match:join' | 'match:leave' | 'test:room-broadcast',
+  payload: unknown,
+): Promise<any> {
+  return new Promise((resolve, reject) => {
+    client.timeout(1_000).emit(event, payload, (error: Error | null, response: any) => {
+      if (error) reject(error)
+      else resolve(response)
+    })
+  })
+}
+
 describe('Socket.IO server setup', () => {
+  it('normalizes match IDs and builds the centralized match room name', () => {
+    const matchId = '507f1f77bcf86cd799439011'
+    expect(normalizeMatchId(`  ${matchId}  `)).toBe(matchId)
+    expect(normalizeMatchId('bad-id')).toBeNull()
+    expect(matchRoomName(matchId)).toBe(`match:${matchId}`)
+    expect(() => matchRoomName('bad-id')).toThrow(
+      'A valid MongoDB Match ObjectId is required',
+    )
+  })
+
   it('initializes once and preserves the Express root route', async () => {
     const url = await listen()
     expect(tryGetSocketServer()).not.toBeNull()
@@ -62,10 +118,11 @@ describe('Socket.IO server setup', () => {
 
   it('accepts an anonymous client and acknowledges ping/pong', async () => {
     const url = await listen()
-    client = createSocketClient(url, {
+    const client = createSocketClient(url, {
       transports: ['websocket'],
       reconnection: false,
     })
+    clients.push(client)
 
     await new Promise<void>((resolve, reject) => {
       client?.once('connect', () => resolve())
@@ -101,5 +158,163 @@ describe('Socket.IO server setup', () => {
     await closeSocketServer()
 
     expect(tryGetSocketServer()).toBeNull()
+  })
+
+  it('joins and leaves match rooms with idempotent acknowledgements', async () => {
+    const matchId = '507f1f77bcf86cd799439011'
+    mockExistingMatches([matchId])
+    const url = await listen()
+    const client = await connectClient(url)
+
+    const joined = await emitAck(client, 'match:join', { matchId })
+    expect(joined).toEqual({
+      success: true,
+      data: { matchId, room: `match:${matchId}` },
+    })
+
+    const duplicate = await emitAck(client, 'match:join', { matchId })
+    expect(duplicate.success).toBe(true)
+
+    const left = await emitAck(client, 'match:leave', { matchId })
+    expect(left).toEqual({
+      success: true,
+      data: { matchId, room: `match:${matchId}` },
+    })
+
+    const duplicateLeave = await emitAck(client, 'match:leave', { matchId })
+    expect(duplicateLeave.success).toBe(true)
+  })
+
+  it('rejects malformed, invalid and nonexistent match subscriptions', async () => {
+    const nonexistentId = '507f1f77bcf86cd799439099'
+    mockExistingMatches([])
+    const url = await listen()
+    const client = await connectClient(url)
+
+    expect((await emitAck(client, 'match:join', null)).error.code)
+      .toBe('INVALID_PAYLOAD')
+    expect((await emitAck(client, 'match:join', { matchId: 'bad-id' })).error.code)
+      .toBe('INVALID_MATCH_ID')
+    expect((await emitAck(client, 'match:join', { matchId: nonexistentId })).error.code)
+      .toBe('MATCH_NOT_FOUND')
+  })
+
+  it('allows multiple subscriptions and enforces the subscription limit', async () => {
+    const matchIds = Array.from({ length: 12 }, (_, index) =>
+      `507f1f77bcf86cd799439${String(index).padStart(3, '0')}`,
+    )
+    mockExistingMatches(matchIds)
+    const url = await listen()
+    const client = await connectClient(url)
+
+    const tenJoins = await Promise.all(
+      matchIds.slice(0, 10).map((matchId) =>
+        emitAck(client, 'match:join', { matchId }),
+      ),
+    )
+    expect(tenJoins.every((ack) => ack.success)).toBe(true)
+
+    const eleventh = await emitAck(
+      client,
+      'match:join',
+      { matchId: matchIds[10] },
+    )
+    expect(eleventh.error.code).toBe('SUBSCRIPTION_LIMIT')
+
+    const duplicateConcurrent = await Promise.all([
+      emitAck(client, 'match:join', { matchId: matchIds[11] }),
+      emitAck(client, 'match:join', { matchId: matchIds[11] }),
+    ])
+    expect(duplicateConcurrent[0].error.code).toBe('SUBSCRIPTION_LIMIT')
+    expect(duplicateConcurrent[1].error.code).toBe('SUBSCRIPTION_LIMIT')
+  })
+
+  it('enforces the subscription limit across concurrent joins', async () => {
+    const matchIds = Array.from({ length: 12 }, (_, index) =>
+      `507f1f77bcf86cd799439${String(index + 100).padStart(3, '0')}`,
+    )
+    mockExistingMatches(matchIds)
+    const url = await listen()
+    const client = await connectClient(url)
+
+    const responses = await Promise.all(
+      matchIds.map((matchId) =>
+        emitAck(client, 'match:join', { matchId }),
+      ),
+    )
+    expect(responses.filter((ack) => ack.success)).toHaveLength(10)
+    expect(responses.filter((ack) => ack.error?.code === 'SUBSCRIPTION_LIMIT'))
+      .toHaveLength(2)
+  })
+
+  it('rate limits repeated match events', async () => {
+    const url = await listen()
+    const client = await connectClient(url)
+
+    const responses: any[] = []
+    for (let index = 0; index < 31; index += 1) {
+      responses.push(await emitAck(client, 'match:join', null))
+    }
+    expect(responses.filter((ack) => ack.error?.code === 'RATE_LIMITED').length)
+      .toBeGreaterThan(0)
+  })
+
+  it('isolates test room broadcasts and stops delivery after leaving', async () => {
+    const matchA = '507f1f77bcf86cd799439111'
+    const matchB = '507f1f77bcf86cd799439222'
+    mockExistingMatches([matchA, matchB])
+    const url = await listen()
+    const clientA = await connectClient(url)
+    const clientB = await connectClient(url)
+
+    expect((await emitAck(clientA, 'match:join', { matchId: matchA })).success)
+      .toBe(true)
+    expect((await emitAck(clientB, 'match:join', { matchId: matchB })).success)
+      .toBe(true)
+
+    let bReceived = 0
+    clientB.on('test:room-message', () => {
+      bReceived += 1
+    })
+    await emitAck(clientA, 'test:room-broadcast', {
+      matchId: matchA,
+      message: 'room-a-only',
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(bReceived).toBe(0)
+
+    expect((await emitAck(clientB, 'match:join', { matchId: matchA })).success)
+      .toBe(true)
+    let aReceived = 0
+    clientA.on('test:room-message', () => {
+      aReceived += 1
+    })
+    expect((await emitAck(clientA, 'match:leave', { matchId: matchA })).success)
+      .toBe(true)
+    await emitAck(clientB, 'test:room-broadcast', {
+      matchId: matchA,
+      message: 'client-a-left',
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(aReceived).toBe(0)
+  })
+
+  it('cleans subscriptions after disconnect', async () => {
+    const matchId = '507f1f77bcf86cd799439333'
+    mockExistingMatches([matchId])
+    const url = await listen()
+    const client = await connectClient(url)
+    expect((await emitAck(client, 'match:join', { matchId })).success).toBe(true)
+
+    const socketId = client.id
+    if (!socketId) throw new Error('Connected socket ID is unavailable')
+    const server = tryGetSocketServer()
+    expect(server?.sockets.adapter.rooms.get(`match:${matchId}`)?.has(socketId))
+      .toBe(true)
+
+    client.disconnect()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(server?.sockets.adapter.rooms.get(`match:${matchId}`)?.has(socketId))
+      .not.toBe(true)
   })
 })

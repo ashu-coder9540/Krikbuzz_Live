@@ -411,6 +411,9 @@ SOCKET_ALLOWED_ORIGINS=http://localhost:5173
 SOCKET_MAX_CONNECTIONS=1000
 SOCKET_PING_INTERVAL_MS=25000
 SOCKET_PING_TIMEOUT_MS=20000
+SOCKET_MATCH_SUBSCRIPTION_LIMIT=10
+SOCKET_MATCH_EVENT_WINDOW_MS=10000
+SOCKET_MATCH_EVENT_MAX=30
 ```
 
 The initial typed test event is:
@@ -429,6 +432,81 @@ A compatible client can connect with polling and WebSocket transports and
 send `connection:ping` using an acknowledgement callback. Match rooms,
 cricket event broadcasting, authenticated socket actions and Socket.IO
 reconnection recovery are not implemented by this Step 1 setup.
+
+### Match Rooms and Subscriptions
+
+Public matches use the centralized room name:
+
+```text
+match:<matchId>
+```
+
+`matchId` must be a valid MongoDB ObjectId. Clients must join through the
+typed events rather than supplying arbitrary room names.
+
+Client join request:
+
+```json
+{ "matchId": "507f1f77bcf86cd799439011" }
+```
+
+Successful acknowledgement:
+
+```json
+{
+  "success": true,
+  "data": {
+    "matchId": "507f1f77bcf86cd799439011",
+    "room": "match:507f1f77bcf86cd799439011"
+  }
+}
+```
+
+Error acknowledgement:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "MATCH_NOT_FOUND",
+    "message": "Match not found"
+  }
+}
+```
+
+Supported codes include `INVALID_PAYLOAD`, `INVALID_MATCH_ID`,
+`MATCH_NOT_FOUND`, `SUBSCRIPTION_LIMIT`, `RATE_LIMITED`, `SOCKET_DISCONNECTED`,
+and `INTERNAL_ERROR`. The backend does not expose stack traces to clients.
+
+Events:
+
+- `match:join` — validates and joins `match:<matchId>`.
+- `match:leave` — leaves `match:<matchId>` without disconnecting the socket.
+- `connection:ping` — connection verification.
+
+Each socket may subscribe to a maximum of 10 public match rooms by default.
+The configurable limit is `SOCKET_MATCH_SUBSCRIPTION_LIMIT`. Join and leave
+events are rate limited by `SOCKET_MATCH_EVENT_WINDOW_MS` and
+`SOCKET_MATCH_EVENT_MAX`.
+
+Socket.IO automatically removes room membership on disconnect. Duplicate
+joins and leaves are idempotent, and concurrent joins are counted before
+database validation completes so a socket cannot bypass the limit.
+
+Test room isolation with the official client suite:
+
+```bash
+cd backend
+npm run test:sockets
+```
+
+In `NODE_ENV=test`, the suite uses `test:room-broadcast` to verify that
+clients in different match rooms receive isolated test messages. This event
+is not registered in production and no cricket score broadcast is implemented
+by this Step 2.
+
+HTTP tools such as Thunder Client and Postman can test REST compatibility,
+but they cannot exercise Socket.IO room membership or acknowledgements.
 
 ### 3. Frontend Setup
 
@@ -471,8 +549,8 @@ calculation formulas, and unsupported MVP statistics.
 
 ## ⚡ WebSocket Communication
 
-The backend currently provides the shared Socket.IO HTTP server and
-`connection:ping` connection test. Match-room and cricket event names remain
+The backend provides the shared Socket.IO HTTP server, `connection:ping`,
+and public match-room join/leave events. Production cricket event names remain
 planned and are not broadcast yet:
 
 - match:join

@@ -64,6 +64,21 @@ const environmentSchema = z.object({
     .int()
     .positive()
     .default(20_000),
+  SOCKET_MATCH_SUBSCRIPTION_LIMIT: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(10),
+  SOCKET_MATCH_EVENT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(10_000),
+  SOCKET_MATCH_EVENT_MAX: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(30),
   ADMIN_NAME: z.string().trim().min(2).optional(),
   ADMIN_EMAIL: z.string().trim().email().optional(),
   ADMIN_PASSWORD: z.string().optional(),
