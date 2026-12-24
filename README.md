@@ -286,6 +286,7 @@ Create a `.env` file using `.env.example`.
 PORT=5000
 NODE_ENV=development
 MONGODB_URI=your_mongodb_connection_string
+MONGODB_TEST_URI=your_isolated_mongodb_test_database
 JWT_SECRET=your_secure_jwt_secret
 JWT_EXPIRES_IN=1d
 GEMINI_API_KEY=your_gemini_api_key
@@ -352,6 +353,7 @@ Run the engine unit tests:
 ```bash
 cd backend
 npm test
+npm run test:integration
 npm run typecheck
 npm run build
 ```
@@ -500,9 +502,11 @@ npm run typecheck
 npm run build
 ```
 
-For Day 2 Step 7, the complete backend suite passed (51 tests), and the
-TypeScript check and production build completed successfully. Frontend,
-Socket.IO, prediction, chat, and AI test coverage remains future work.
+Day 2 Step 8 verification completed: the backend suite passed 53 tests across
+4 test files. TypeScript typecheck and the production build passed. The
+available frontend ESLint check also passed. The backend package has no
+dedicated backend lint script. Socket.IO, prediction, chat, and AI coverage
+remain future work.
 
 ## 📅 Six-Day Development Roadmap
 

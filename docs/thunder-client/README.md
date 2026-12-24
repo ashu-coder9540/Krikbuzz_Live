@@ -57,10 +57,10 @@ responses use `{ "success": true, "message": "...", "data": ... }`; errors use
 | Matches - Read and Create | Create match as admin | 201; copy `data.match._id` to `matchId`. |
 | Matches - Read and Create | Get match details | 200; `data.match` includes populated team and playing-XI fields. |
 | Matches - Read and Create | Get ball event history | 200; checks `data.items` and cursor pagination. This is a sequence cursor (`afterSequence`), not page-number pagination. |
-| Matches - Read and Create | Get match scorecard | 200; the request runs post-response assertions for the HTTP status and `data.scorecard.innings` array. |
-| Matches - Read and Create | Get match summary | 200; assertions check status and `lastEventSequence`. |
-| Matches - Read and Create | Get match statistics | 200; assertions check `data.statistics.innings` is an array. |
-| Matches - Read and Create | Get match commentary | 200; assertions check `data.items` and sequence-cursor pagination. |
+| Scorecard and Statistics | Get match scorecard | 200; `data.scorecard.innings` must be an array. |
+| Scorecard and Statistics | Get match summary | 200; check `status` and `lastEventSequence`. |
+| Scorecard and Statistics | Get match statistics | 200; `data.statistics.innings` must be an array. |
+| Commentary | Get match commentary | 200; check `data.items` and sequence-cursor pagination. |
 | QA - Authentication and Authorization | Create match without token | 401. |
 | QA - Authentication and Authorization | Create match with fan token | 403. |
 | QA - Authentication and Authorization | Get current user without token | 401. |

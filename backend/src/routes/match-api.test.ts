@@ -2,8 +2,10 @@ import 'dotenv/config'
 import mongoose, { Types } from 'mongoose'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import jwt from 'jsonwebtoken'
 import app from '../app.js'
 import { connectDB } from '../config/db.js'
+import { env } from '../config/env.js'
 import { User } from '../models/user.model.js'
 import { Team } from '../models/team.model.js'
 import { Player } from '../models/player.model.js'
@@ -12,6 +14,8 @@ import { BallEvent } from '../models/ball-event.model.js'
 import type { ValidatedScoringEvent } from '../engine/event-validator.js'
 import { MatchPersistenceService } from '../services/match-persistence.service.js'
 import { generateAccessToken } from '../utils/jwt.js'
+import { MatchSimulator } from '../simulator/match-simulator.js'
+import { SeededRandomGenerator } from '../simulator/random-generator.js'
 
 let adminUser: InstanceType<typeof User>
 let normalUser: InstanceType<typeof User>
@@ -361,6 +365,38 @@ describe('Match and Team REST API integration', () => {
     expect(normalUserResult.status).toBe(403)
   })
 
+  it('rejects invalid and expired JWTs and normal-user match control', async () => {
+    const expiredToken = jwt.sign(
+      {
+        sub: String(normalUser._id),
+        role: 'user',
+        email: normalUser.email,
+        type: 'access',
+      },
+      env.JWT_SECRET,
+      {
+        algorithm: 'HS256',
+        expiresIn: -1,
+        issuer: 'krikbuzz-live',
+      },
+    )
+
+    const invalid = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', 'Bearer not-a-valid-jwt')
+    expect(invalid.status).toBe(401)
+
+    const expired = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${expiredToken}`)
+    expect(expired.status).toBe(401)
+
+    const start = await request(app)
+      .post(`/api/matches/${matchId || '507f1f77bcf86cd799439099'}/start`)
+      .set('Authorization', `Bearer ${userToken}`)
+    expect([401, 403, 404]).toContain(start.status)
+  })
+
   it('rejects identical teams and invalid playing XIs', async () => {
     const identical = await request(app)
       .post('/api/matches')
@@ -395,6 +431,111 @@ describe('Match and Team REST API integration', () => {
     expect(invalidXI.status).toBe(400)
   })
 
+  it('completes a deterministic two-innings match and preserves database consistency', async () => {
+    const created = await request(app)
+      .post('/api/matches')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Deterministic Full Match',
+        teamAId,
+        teamBId,
+        teamAPlayingXI: teamAPlayers.map(String),
+        teamBPlayingXI: teamBPlayers.map(String),
+        format: 'T20',
+        venue: 'Deterministic Test Ground',
+        scheduledAt: new Date(Date.now() + 60_000).toISOString(),
+        simulationEnabled: false,
+        toss: { tossWinnerId: teamAId, tossDecision: 'bat' },
+      })
+    expect(created.status).toBe(201)
+    const fullMatchId = created.body.data.match._id as string
+    readModelMatchId = fullMatchId
+
+    const persistence = new MatchPersistenceService()
+    const started = await persistence.startMatch(fullMatchId)
+    expect(started?.status).toBe('live')
+    expect(started?.currentInnings).toBe(1)
+
+    const simulator = new MatchSimulator(
+      persistence,
+      new SeededRandomGenerator(20261224),
+    )
+    let completed = false
+    for (let delivery = 0; delivery < 600; delivery += 1) {
+      const result = await simulator.runOneDelivery(fullMatchId)
+      if (!result) {
+        const intermediate = await Match.findById(fullMatchId)
+          .select('status')
+          .lean()
+          .exec()
+        if (intermediate?.status === 'innings_break') {
+          await persistence.resumeAfterInningsBreak(fullMatchId)
+        }
+      }
+      if (result?.matchCompleted) {
+        completed = true
+        break
+      }
+    }
+    expect(completed).toBe(true)
+
+    const [match, eventDocuments] = await Promise.all([
+      Match.findById(fullMatchId).lean().exec(),
+      BallEvent.find({ matchId: fullMatchId })
+        .sort({ sequenceNumber: 1 })
+        .lean()
+        .exec(),
+    ])
+    expect(match).not.toBeNull()
+    expect(match?.status).toBe('completed')
+    expect(match?.innings).toHaveLength(2)
+    expect(match?.currentInnings).toBeNull()
+    expect(match?.result.type).not.toBeNull()
+    expect(match?.lastEventSequence).toBe(eventDocuments.length)
+    expect(eventDocuments.length).toBeGreaterThan(0)
+
+    const sequences = eventDocuments.map((event) => event.sequenceNumber)
+    expect(sequences).toEqual([...sequences].sort((left, right) => left - right))
+    expect(new Set(sequences).size).toBe(sequences.length)
+
+    for (const innings of match?.innings ?? []) {
+      const inningsEvents = eventDocuments.filter(
+        (event) => event.inningsNumber === innings.inningsNumber,
+      )
+      const runs = inningsEvents.reduce(
+        (total, event) => total + event.totalRuns,
+        0,
+      )
+      const legalBalls = inningsEvents.reduce(
+        (total, event) => total + Number(event.isLegalDelivery),
+        0,
+      )
+      const wickets = inningsEvents.reduce(
+        (total, event) => total + Number(event.wicket.isWicket),
+        0,
+      )
+      expect(runs).toBe(innings.runs)
+      expect(legalBalls).toBe(innings.legalBalls)
+      expect(wickets).toBe(innings.wickets)
+    }
+
+    const [summary, scorecard, statistics, commentary] = await Promise.all([
+      request(app).get(`/api/matches/${fullMatchId}/summary`),
+      request(app).get(`/api/matches/${fullMatchId}/scorecard`),
+      request(app).get(`/api/matches/${fullMatchId}/statistics`),
+      request(app)
+        .get(`/api/matches/${fullMatchId}/commentary`)
+        .query({ afterSequence: 0, limit: 100 }),
+    ])
+    expect(summary.status).toBe(200)
+    expect(scorecard.status).toBe(200)
+    expect(statistics.status).toBe(200)
+    expect(commentary.status).toBe(200)
+    expect(summary.body.data.summary.status).toBe('completed')
+    expect(scorecard.body.data.scorecard.innings).toHaveLength(2)
+    expect(statistics.body.data.statistics.innings).toHaveLength(2)
+  }, 120_000)
+
   it('creates a match and enforces lifecycle controls', async () => {
     const created = await request(app)
       .post('/api/matches')
@@ -413,6 +554,11 @@ describe('Match and Team REST API integration', () => {
       })
     expect(created.status).toBe(201)
     matchId = created.body.data.match._id
+
+    const normalStart = await request(app)
+      .post(`/api/matches/${matchId}/start`)
+      .set('Authorization', `Bearer ${userToken}`)
+    expect(normalStart.status).toBe(403)
 
     const duplicateStart = await request(app)
       .post(`/api/matches/${matchId}/start`)

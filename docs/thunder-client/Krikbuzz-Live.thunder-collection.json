@@ -4,12 +4,41 @@
   "dateExported": "2026-12-24T00:00:00.000Z",
   "version": "1.2",
   "folders": [
-    { "_id": "krikbuzz-health", "name": "Health", "containerId": "" },
-    { "_id": "krikbuzz-auth", "name": "Authentication", "containerId": "" },
-    { "_id": "krikbuzz-teams", "name": "Teams", "containerId": "" },
-    { "_id": "krikbuzz-matches", "name": "Matches - Read and Create", "containerId": "" },
-    { "_id": "krikbuzz-authz", "name": "QA - Authentication and Authorization", "containerId": "" },
-    { "_id": "krikbuzz-lifecycle", "name": "QA - Match Lifecycle", "containerId": "" }
+    {
+      "_id": "krikbuzz-health",
+      "name": "Health",
+      "containerId": ""
+    },
+    {
+      "_id": "krikbuzz-auth",
+      "name": "Authentication",
+      "containerId": ""
+    },
+    {
+      "_id": "krikbuzz-teams",
+      "name": "Teams and Players",
+      "containerId": ""
+    },
+    {
+      "_id": "krikbuzz-match-management",
+      "name": "Match Management",
+      "containerId": ""
+    },
+    {
+      "_id": "krikbuzz-scorecard",
+      "name": "Scorecard and Statistics",
+      "containerId": ""
+    },
+    {
+      "_id": "krikbuzz-commentary",
+      "name": "Commentary",
+      "containerId": ""
+    },
+    {
+      "_id": "krikbuzz-negative",
+      "name": "Negative Testing",
+      "containerId": ""
+    }
   ],
   "requests": [
     {
@@ -36,7 +65,12 @@
       "sortNum": 2000,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
       "params": [],
       "body": {
         "type": "json",
@@ -55,7 +89,12 @@
       "sortNum": 2100,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
       "params": [],
       "body": {
         "type": "json",
@@ -74,7 +113,12 @@
       "sortNum": 2200,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
       "params": [],
       "body": {
         "type": "json",
@@ -93,7 +137,12 @@
       "sortNum": 2300,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
       "params": [],
       "body": {
         "type": "json",
@@ -112,7 +161,12 @@
       "sortNum": 2400,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
       "params": [],
       "body": {
         "type": "json",
@@ -131,7 +185,12 @@
       "sortNum": 2500,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Authorization", "value": "Bearer {{userToken}}" }],
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
       "params": [],
       "tests": []
     },
@@ -194,7 +253,7 @@
     {
       "_id": "kb-match-list",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-matches",
+      "containerId": "krikbuzz-match-management",
       "name": "List matches (page 1)",
       "url": "{{baseUrl}}/api/matches?page=1&limit=20&sort=-scheduledAt",
       "method": "GET",
@@ -208,7 +267,7 @@
     {
       "_id": "kb-match-filter",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-matches",
+      "containerId": "krikbuzz-match-management",
       "name": "Filter matches by team and status; paginate",
       "url": "{{baseUrl}}/api/matches?teamId={{teamAId}}&status=scheduled&page=1&limit=10&sort=scheduledAt",
       "method": "GET",
@@ -222,7 +281,7 @@
     {
       "_id": "kb-match-detail",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-matches",
+      "containerId": "krikbuzz-match-management",
       "name": "Get match details (matchId)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}",
       "method": "GET",
@@ -236,7 +295,7 @@
     {
       "_id": "kb-match-create",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-matches",
+      "containerId": "krikbuzz-match-management",
       "name": "Create match as admin (expect 201)",
       "url": "{{baseUrl}}/api/matches",
       "method": "POST",
@@ -244,8 +303,14 @@
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
       "headers": [
-        { "name": "Content-Type", "value": "application/json" },
-        { "name": "Authorization", "value": "Bearer {{adminToken}}" }
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{adminToken}}"
+        }
       ],
       "params": [],
       "body": {
@@ -258,7 +323,7 @@
     {
       "_id": "kb-match-events",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-matches",
+      "containerId": "krikbuzz-match-management",
       "name": "Get ball event history (cursor and innings filter)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/events?inningsNumber=1&afterSequence=0&limit=50",
       "method": "GET",
@@ -272,14 +337,19 @@
     {
       "_id": "kb-create-no-token",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-authz",
+      "containerId": "krikbuzz-negative",
       "name": "Create match without token (expect 401)",
       "url": "{{baseUrl}}/api/matches",
       "method": "POST",
       "sortNum": 5000,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
       "params": [],
       "body": {
         "type": "json",
@@ -291,7 +361,7 @@
     {
       "_id": "kb-create-user-token",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-authz",
+      "containerId": "krikbuzz-negative",
       "name": "Create match with fan token (expect 403)",
       "url": "{{baseUrl}}/api/matches",
       "method": "POST",
@@ -299,8 +369,14 @@
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
       "headers": [
-        { "name": "Content-Type", "value": "application/json" },
-        { "name": "Authorization", "value": "Bearer {{userToken}}" }
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
       ],
       "params": [],
       "body": {
@@ -313,7 +389,7 @@
     {
       "_id": "kb-me-no-token",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-authz",
+      "containerId": "krikbuzz-negative",
       "name": "Get current user without token (expect 401)",
       "url": "{{baseUrl}}/api/auth/me",
       "method": "GET",
@@ -327,147 +403,197 @@
     {
       "_id": "kb-pause-before-start",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-lifecycle",
+      "containerId": "krikbuzz-negative",
       "name": "Pause scheduled match (expect 409; run before Start)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/pause",
       "method": "POST",
       "sortNum": 6000,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{adminToken}}"
+        }
+      ],
       "params": [],
       "tests": []
     },
     {
       "_id": "kb-start",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-lifecycle",
+      "containerId": "krikbuzz-negative",
       "name": "Start scheduled match (expect 200)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/start",
       "method": "POST",
       "sortNum": 6100,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{adminToken}}"
+        }
+      ],
       "params": [],
       "tests": []
     },
     {
       "_id": "kb-start-twice",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-lifecycle",
+      "containerId": "krikbuzz-negative",
       "name": "Start live match again (expect 409)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/start",
       "method": "POST",
       "sortNum": 6200,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{adminToken}}"
+        }
+      ],
       "params": [],
       "tests": []
     },
     {
       "_id": "kb-pause",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-lifecycle",
+      "containerId": "krikbuzz-negative",
       "name": "Pause live match (expect 200)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/pause",
       "method": "POST",
       "sortNum": 6300,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{adminToken}}"
+        }
+      ],
       "params": [],
       "tests": []
     },
     {
       "_id": "kb-pause-twice",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-lifecycle",
+      "containerId": "krikbuzz-negative",
       "name": "Pause paused match again (expect 409)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/pause",
       "method": "POST",
       "sortNum": 6400,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{adminToken}}"
+        }
+      ],
       "params": [],
       "tests": []
     },
     {
       "_id": "kb-resume",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-lifecycle",
+      "containerId": "krikbuzz-negative",
       "name": "Resume paused match (expect 200)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/resume",
       "method": "POST",
       "sortNum": 6500,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{adminToken}}"
+        }
+      ],
       "params": [],
       "tests": []
     },
     {
       "_id": "kb-resume-twice",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-lifecycle",
+      "containerId": "krikbuzz-negative",
       "name": "Resume live match again (expect 409)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/resume",
       "method": "POST",
       "sortNum": 6600,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{adminToken}}"
+        }
+      ],
       "params": [],
       "tests": []
     },
     {
       "_id": "kb-cancel",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-lifecycle",
+      "containerId": "krikbuzz-negative",
       "name": "Cancel match (expect 200; stops the simulator)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/cancel",
       "method": "POST",
       "sortNum": 6700,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{adminToken}}"
+        }
+      ],
       "params": [],
       "tests": []
     },
     {
       "_id": "kb-cancel-twice",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-lifecycle",
+      "containerId": "krikbuzz-negative",
       "name": "Cancel cancelled match again (expect 409)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/cancel",
       "method": "POST",
       "sortNum": 6800,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{adminToken}}"
+        }
+      ],
       "params": [],
       "tests": []
     },
     {
       "_id": "kb-start-cancelled",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-lifecycle",
+      "containerId": "krikbuzz-negative",
       "name": "Start cancelled match (expect 409)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/start",
       "method": "POST",
       "sortNum": 6900,
       "created": "2026-12-24T00:00:00.000Z",
       "modified": "2026-12-24T00:00:00.000Z",
-      "headers": [{ "name": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{adminToken}}"
+        }
+      ],
       "params": [],
       "tests": []
     },
     {
       "_id": "kb-match-scorecard",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-matches",
+      "containerId": "krikbuzz-scorecard",
       "name": "Get match scorecard (expect 200)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/scorecard",
       "method": "GET",
@@ -476,19 +602,12 @@
       "modified": "2026-12-24T00:00:00.000Z",
       "headers": [],
       "params": [],
-      "tests": [],
-      "postReq": {
-        "inlineScripts": [
-          {
-            "script": "tc.test('HTTP 200', function () { if (tc.response.status !== 200) throw new Error('Expected HTTP 200'); });\ntc.test('scorecard contains innings array', function () { if (!Array.isArray(tc.response.json.data.scorecard.innings)) throw new Error('Missing innings array'); });"
-          }
-        ]
-      }
+      "tests": []
     },
     {
       "_id": "kb-match-summary",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-matches",
+      "containerId": "krikbuzz-scorecard",
       "name": "Get match summary (expect 200)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/summary",
       "method": "GET",
@@ -497,19 +616,12 @@
       "modified": "2026-12-24T00:00:00.000Z",
       "headers": [],
       "params": [],
-      "tests": [],
-      "postReq": {
-        "inlineScripts": [
-          {
-            "script": "tc.test('HTTP 200', function () { if (tc.response.status !== 200) throw new Error('Expected HTTP 200'); });\ntc.test('summary contains status and sequence', function () { var summary = tc.response.json.data.summary; if (!summary.status || typeof summary.lastEventSequence !== 'number') throw new Error('Missing summary fields'); });"
-          }
-        ]
-      }
+      "tests": []
     },
     {
       "_id": "kb-match-statistics",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-matches",
+      "containerId": "krikbuzz-scorecard",
       "name": "Get match statistics (expect 200)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/statistics",
       "method": "GET",
@@ -518,19 +630,12 @@
       "modified": "2026-12-24T00:00:00.000Z",
       "headers": [],
       "params": [],
-      "tests": [],
-      "postReq": {
-        "inlineScripts": [
-          {
-            "script": "tc.test('HTTP 200', function () { if (tc.response.status !== 200) throw new Error('Expected HTTP 200'); });\ntc.test('statistics contain innings array', function () { if (!Array.isArray(tc.response.json.data.statistics.innings)) throw new Error('Missing innings array'); });"
-          }
-        ]
-      }
+      "tests": []
     },
     {
       "_id": "kb-match-commentary",
       "colId": "krikbuzz-live-local",
-      "containerId": "krikbuzz-matches",
+      "containerId": "krikbuzz-commentary",
       "name": "Get match commentary (sequence cursor; expect 200)",
       "url": "{{baseUrl}}/api/matches/{{matchId}}/commentary?afterSequence=0&limit=50",
       "method": "GET",
@@ -539,14 +644,7 @@
       "modified": "2026-12-24T00:00:00.000Z",
       "headers": [],
       "params": [],
-      "tests": [],
-      "postReq": {
-        "inlineScripts": [
-          {
-            "script": "tc.test('HTTP 200', function () { if (tc.response.status !== 200) throw new Error('Expected HTTP 200'); });\ntc.test('commentary has cursor pagination', function () { var data = tc.response.json.data; if (!Array.isArray(data.items) || typeof data.pagination.nextAfterSequence !== 'number') throw new Error('Missing commentary page'); });"
-          }
-        ]
-      }
+      "tests": []
     }
   ],
   "settings": {

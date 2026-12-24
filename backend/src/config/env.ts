@@ -22,6 +22,7 @@ const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65_535).default(5000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   MONGODB_URI: mongoUriSchema,
+  MONGODB_TEST_URI: mongoUriSchema.optional(),
   JWT_SECRET: z
     .string()
     .trim()

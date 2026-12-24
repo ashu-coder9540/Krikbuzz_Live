@@ -148,7 +148,7 @@ Estimated Time: 7-8 Hours
 
 ## Session 2 - Cricket Simulation
 
-- [ ] Implement match creation.
+- [x] Implement match creation.
 - [x] Implement match initialization.
 - [x] Implement configurable ball generation.
 - [x] Implement runs and wickets.
@@ -170,21 +170,21 @@ Estimated Time: 7-8 Hours
 - [x] Implement simulator control APIs.
 - [x] Implement ball history API.
 - [x] Implement scorecard, summary, statistics, and commentary APIs.
-- [ ] Implement event sequence numbers.
-- [ ] Persist events before publishing.
-- [ ] Validate API request payloads.
+- [x] Implement event sequence numbers.
+- [x] Persist events before publishing.
+- [x] Validate API request payloads.
 
 ## Testing
 
 - [x] Test match creation.
 - [x] Test scoring logic.
-- [ ] Test legal and illegal deliveries.
-- [ ] Test innings transitions.
-- [ ] Test target chasing.
-- [ ] Test match completion.
-- [ ] Test duplicate simulator prevention.
-- [ ] Test event persistence.
-- [ ] Write deterministic scoring unit tests.
+- [x] Test legal and illegal deliveries.
+- [x] Test innings transitions.
+- [x] Test target chasing.
+- [x] Test match completion.
+- [x] Test duplicate simulator prevention.
+- [x] Test event persistence.
+- [x] Write deterministic scoring unit tests.
 
 ## Copilot Prompt
 
@@ -212,6 +212,19 @@ with correct scoring and persistent ball events.
 ## Git Commit
 
 feat: implement cricket match engine and REST APIs
+
+## Step 8 - Final Integration Testing and Documentation
+
+- [x] Audit backend routes, services, middleware, models and validators.
+- [x] Verify unit and integration test coverage.
+- [x] Verify deterministic full-match simulation and persisted records.
+- [x] Verify match/ball-event sequence and database consistency.
+- [x] Verify JWT, role authorization and invalid lifecycle handling.
+- [x] Organize Thunder Client and Postman requests.
+- [x] Update API, setup and cricket-engine documentation.
+- [x] Run tests, TypeScript typecheck and production build.
+
+This step does not add Socket.IO, Gemini, prediction, chat or frontend features.
 
 ---
 

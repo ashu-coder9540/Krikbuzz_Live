@@ -10,6 +10,7 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run src",
+    "test:integration": "vitest run src/routes/match-api.test.ts",
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "seed:cricket": "tsx src/scripts/seedCricket.ts",
     "simulate:demo": "tsx src/scripts/simulateDemo.ts"
