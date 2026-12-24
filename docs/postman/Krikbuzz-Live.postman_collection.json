@@ -145,6 +145,82 @@
             "method": "GET",
             "url": "{{baseUrl}}/api/matches/{{matchId}}/events?afterSequence=0&limit=50"
           }
+        },
+        {
+          "name": "Get match scorecard",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns innings scorecards', function () { pm.expect(pm.response.json().data.scorecard).to.have.property('innings'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/matches/{{matchId}}/scorecard"
+          }
+        },
+        {
+          "name": "Get match summary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns summary with match status and sequence', function () { const summary = pm.response.json().data.summary; pm.expect(summary).to.have.property('status'); pm.expect(summary.lastEventSequence).to.be.a('number'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/matches/{{matchId}}/summary"
+          }
+        },
+        {
+          "name": "Get match statistics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns innings statistics', function () { pm.expect(pm.response.json().data.statistics.innings).to.be.an('array'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/matches/{{matchId}}/statistics"
+          }
+        },
+        {
+          "name": "Get match commentary (sequence cursor)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns commentary and cursor pagination', function () { const data = pm.response.json().data; pm.expect(data.items).to.be.an('array'); pm.expect(data.pagination).to.have.property('nextAfterSequence'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/matches/{{matchId}}/commentary?afterSequence=0&limit=50"
+          }
         }
       ]
     }

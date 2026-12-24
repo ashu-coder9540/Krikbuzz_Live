@@ -65,4 +65,11 @@ export const matchValidators = {
       limit: z.coerce.number().int().min(1).max(100).default(50),
     })
     .strict(),
+  commentaryQuery: z
+    .object({
+      inningsNumber: z.coerce.number().int().min(1).max(2).optional(),
+      afterSequence: z.coerce.number().int().min(0).default(0),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+    })
+    .strict(),
 }

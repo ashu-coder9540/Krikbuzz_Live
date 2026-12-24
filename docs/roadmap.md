@@ -169,7 +169,7 @@ Estimated Time: 7-8 Hours
 - [x] Implement match creation API.
 - [x] Implement simulator control APIs.
 - [x] Implement ball history API.
-- [ ] Implement scorecard API.
+- [x] Implement scorecard, summary, statistics, and commentary APIs.
 - [ ] Implement event sequence numbers.
 - [ ] Persist events before publishing.
 - [ ] Validate API request payloads.

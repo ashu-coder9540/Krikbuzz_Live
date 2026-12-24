@@ -3,7 +3,11 @@ import {
   cancelMatch,
   createMatch,
   getMatch,
+  getMatchCommentary,
   getMatchEvents,
+  getMatchScorecard,
+  getMatchStatistics,
+  getMatchSummary,
   listMatches,
   pauseMatch,
   resumeMatch,
@@ -74,6 +78,33 @@ matchRouter.get(
     query: matchValidators.eventQuery,
   }),
   getMatchEvents,
+)
+
+matchRouter.get(
+  '/:id/scorecard',
+  validateRequest({ params: matchValidators.objectIdParam }),
+  getMatchScorecard,
+)
+
+matchRouter.get(
+  '/:id/summary',
+  validateRequest({ params: matchValidators.objectIdParam }),
+  getMatchSummary,
+)
+
+matchRouter.get(
+  '/:id/statistics',
+  validateRequest({ params: matchValidators.objectIdParam }),
+  getMatchStatistics,
+)
+
+matchRouter.get(
+  '/:id/commentary',
+  validateRequest({
+    params: matchValidators.objectIdParam,
+    query: matchValidators.commentaryQuery,
+  }),
+  getMatchCommentary,
 )
 
 export default matchRouter

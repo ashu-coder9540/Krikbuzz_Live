@@ -3,9 +3,9 @@ import { AppError } from '../utils/AppError.js'
 import { Match } from '../models/match.model.js'
 import { Team } from '../models/team.model.js'
 import { Player } from '../models/player.model.js'
-import { BallEvent } from '../models/ball-event.model.js'
 import { MatchPersistenceService } from './match-persistence.service.js'
 import { simulationManager } from '../simulator/simulation-runtime.js'
+import { MatchEventHistoryService } from './match-event-history.service.js'
 
 export interface CreateMatchInput {
   title: string
@@ -32,6 +32,8 @@ function publicMatchQuery() {
 }
 
 export class MatchService {
+  private readonly eventHistory = new MatchEventHistoryService()
+
   constructor(private readonly persistence = new MatchPersistenceService()) {}
 
   async listMatches(input: {
@@ -221,32 +223,8 @@ export class MatchService {
       afterSequence: number
       limit: number
     },
+    committedThroughSequence?: number,
   ) {
-    const match = await Match.exists({ _id: id }).exec()
-    if (!match) throw new AppError('Match not found', 404)
-
-    const filter: Record<string, unknown> = {
-      matchId: id,
-      sequenceNumber: { $gt: input.afterSequence },
-    }
-    if (input.inningsNumber) {
-      filter.inningsNumber = input.inningsNumber
-    }
-
-    const events = await BallEvent.find(filter)
-      .sort({ sequenceNumber: 1 })
-      .limit(input.limit)
-      .lean()
-      .exec()
-    const lastSequence = events.at(-1)?.sequenceNumber ?? input.afterSequence
-    return {
-      items: events,
-      pagination: {
-        afterSequence: input.afterSequence,
-        nextAfterSequence: lastSequence,
-        limit: input.limit,
-        hasMore: events.length === input.limit,
-      },
-    }
+    return this.eventHistory.getEvents(id, input, committedThroughSequence)
   }
 }

@@ -168,6 +168,287 @@ Example response:
 }
 ```
 
+## Scorecard
+
+`GET /api/matches/:id/scorecard`
+
+Public endpoint. Returns committed innings state, batting and bowling
+scorecards, team details, extras, innings status, target, and match result.
+Batting rows follow the persisted batting order and include the batter's
+position, runs, balls, boundaries, strike rate, dismissal, status, and current
+striker flag. Bowling rows include legal balls, cricket overs notation,
+maidens, conceded runs, wickets, wides, no-balls, economy, and current bowler
+flag.
+
+The per-innings `status` is `scheduled`, `in_progress`, `paused`,
+`innings_break`, `completed`, or `cancelled`. A scheduled match has no
+innings rows until the simulator initializes its first innings.
+
+A scheduled match has no initialized innings, so `data.scorecard.innings` is
+an empty array. Strike rate and economy are `0` when the denominator is zero,
+following the scoring engine's calculation contract. Bowling figures reflect
+the persisted MVP scorer values. The current scorer credits the bowler with
+batter runs plus wides and no-balls; this API reports that persisted value and
+does not recalculate it.
+
+Example response rows:
+
+```json
+{
+  "success": true,
+  "message": "Match scorecard retrieved successfully",
+  "data": {
+    "scorecard": {
+      "matchId": "507f1f77bcf86cd799439011",
+      "title": "India vs Australia",
+      "status": "live",
+      "innings": [{
+        "inningsNumber": 1,
+        "battingTeam": { "id": "...", "name": "India", "shortName": "IND" },
+        "bowlingTeam": { "id": "...", "name": "Australia", "shortName": "AUS" },
+        "totalRuns": 42,
+        "totalWickets": 1,
+        "legalBalls": 36,
+        "overs": 6,
+        "extras": { "wides": 1, "noBalls": 0, "byes": 0, "legByes": 0, "total": 1 },
+        "status": "in_progress",
+        "target": null,
+        "batting": [{
+          "player": { "id": "...", "name": "India Opener One" },
+          "battingPosition": 1,
+          "runs": 24,
+          "ballsFaced": 18,
+          "fours": 3,
+          "sixes": 1,
+          "strikeRate": 133.33,
+          "dismissal": null,
+          "status": "batting",
+          "isCurrentStriker": true
+        }],
+        "bowling": [{
+          "player": { "id": "...", "name": "Australia Pace One" },
+          "legalBalls": 12,
+          "overs": 2,
+          "maidens": 0,
+          "runsConceded": 14,
+          "wickets": 1,
+          "wides": 1,
+          "noBalls": 0,
+          "economy": 7,
+          "isCurrentBowler": true
+        }]
+      }],
+      "result": { "type": null, "winner": null, "summary": "" }
+    }
+  }
+}
+```
+
+## Match summary
+
+`GET /api/matches/:id/summary`
+
+Public endpoint. Returns match metadata, teams, toss, persisted lifecycle
+status and sequence, a compact score snapshot, run rates, target/chase
+requirements when applicable, current batter/bowler identities, and the most
+recent six committed deliveries.
+
+`currentInnings` is `null` when the persisted match is not in an active
+innings. For a scheduled match, score, overs, and active-player fields are
+`null`; during an innings break or after completion, the score snapshot refers
+to the most recently initialized innings. Required run rate is `null` when no
+target exists. The scoring engine defines zero-denominator current and
+required rates as `0`, so no response contains `NaN` or `Infinity`.
+
+Example response:
+
+```json
+{
+  "success": true,
+  "message": "Match summary retrieved successfully",
+  "data": {
+    "summary": {
+      "matchId": "507f1f77bcf86cd799439011",
+      "title": "India vs Australia",
+      "teams": [
+        { "id": "...", "name": "India", "shortName": "IND" },
+        { "id": "...", "name": "Australia", "shortName": "AUS" }
+      ],
+      "venue": "Test Stadium",
+      "format": "T20",
+      "status": "live",
+      "toss": { "winner": null, "decision": null },
+      "currentInnings": 1,
+      "currentScore": { "runs": 42, "wickets": 1 },
+      "currentOvers": 6,
+      "currentRunRate": 7,
+      "requiredRunRate": null,
+      "target": null,
+      "runsRequired": 0,
+      "remainingLegalBalls": 84,
+      "currentStriker": { "id": "...", "name": "India Opener One" },
+      "nonStriker": { "id": "...", "name": "India Opener Two" },
+      "currentBowler": { "id": "...", "name": "Australia Pace One" },
+      "recentDeliveries": [],
+      "lastEventSequence": 36,
+      "result": { "type": null, "winner": null, "summary": "" }
+    }
+  }
+}
+```
+
+## Advanced statistics
+
+`GET /api/matches/:id/statistics`
+
+Public endpoint. Returns event-derived boundaries, dot balls, extras, fall of
+wickets, previous/current partnerships, and over-by-over totals and cumulative
+run-rate progression. These metrics are produced from committed
+`BallEvent` documents through the match's persisted `lastEventSequence`.
+When saved innings totals do not reconcile with those committed events, the
+API reports an internal consistency error instead of returning misleading
+statistics.
+
+Partnership runs include all team runs scored during the partnership; legal
+balls exclude wides and no-balls. Fall-of-wicket score includes the wicket
+delivery's runs. The last partnership is included in `previousPartnerships`
+after an innings completes; `currentPartnership` is then `null`. A scheduled
+match has an empty `innings` statistics array.
+The MVP does not model DLS, super overs, or advanced dismissal/fielding
+statistics; those are not inferred by these endpoints.
+
+Example statistics response:
+
+```json
+{
+  "success": true,
+  "message": "Match statistics retrieved successfully",
+  "data": {
+    "statistics": {
+      "matchId": "507f1f77bcf86cd799439011",
+      "lastEventSequence": 36,
+      "innings": [{
+        "inningsNumber": 1,
+        "boundaryCount": { "fours": 5, "sixes": 2, "total": 7 },
+        "dotBallCount": 12,
+        "extras": { "wides": 1, "noBalls": 0, "byes": 0, "legByes": 0, "total": 1 },
+        "currentPartnership": {
+          "partnershipNumber": 2,
+          "players": [
+            { "id": "...", "name": "India Opener One" },
+            { "id": "...", "name": "India Opener Two" }
+          ],
+          "runs": 30,
+          "legalBalls": 20,
+          "overs": 3.2
+        },
+        "fallOfWickets": [{
+          "wicket": 1,
+          "runs": 12,
+          "deliveryNotation": "1.6",
+          "sequenceNumber": 12,
+          "dismissedPlayer": { "id": "...", "name": "India Middle One" },
+          "dismissalType": "caught"
+        }],
+        "previousPartnerships": [{
+          "partnershipNumber": 1,
+          "players": [
+            { "id": "...", "name": "India Opener One" },
+            { "id": "...", "name": "India Middle One" }
+          ],
+          "runs": 12,
+          "legalBalls": 12,
+          "overs": 2
+        }],
+        "overByOver": [{
+          "overNumber": 0,
+          "runs": 8,
+          "legalBalls": 6,
+          "cumulativeRuns": 8,
+          "cumulativeLegalBalls": 6,
+          "overs": 1,
+          "runRate": 8
+        }]
+      }]
+    }
+  }
+}
+```
+
+## Commentary
+
+`GET /api/matches/:id/commentary`
+
+Public endpoint. Returns commentary derived from the existing event history,
+including sequence, innings, delivery notation, batter, bowler, outcome, runs,
+wicket details, and stored template commentary.
+
+Optional query parameters:
+
+- `inningsNumber`: `1` or `2`
+- `afterSequence`: non-negative match event sequence cursor (exclusive; default `0`)
+- `limit`: `1`–`100` (default `50`)
+
+Use the returned `pagination.nextAfterSequence` as the next request's
+`afterSequence`. `hasMore` indicates whether the request filled its limit.
+Reads are capped at the match version's committed `lastEventSequence`, so an
+in-flight simulation write cannot leak a partially committed delivery.
+
+Example:
+
+```text
+GET /api/matches/507f1f77bcf86cd799439011/commentary?inningsNumber=1&afterSequence=10&limit=2
+```
+
+```json
+{
+  "success": true,
+  "message": "Match commentary retrieved successfully",
+  "data": {
+    "items": [{
+      "sequenceNumber": 11,
+      "inningsNumber": 1,
+      "deliveryNotation": "1.5",
+      "batter": { "id": "...", "name": "India Opener One" },
+      "bowler": { "id": "...", "name": "Australia Pace One" },
+      "outcome": "Four",
+      "runs": {
+        "offBat": 4,
+        "extras": { "wides": 0, "noBalls": 0, "byes": 0, "legByes": 0 },
+        "total": 4
+      },
+      "wicket": { "isWicket": false, "dismissalType": null, "dismissedPlayer": null },
+      "commentary": "A boundary through the covers."
+    }],
+    "pagination": {
+      "afterSequence": 10,
+      "nextAfterSequence": 11,
+      "limit": 2,
+      "hasMore": false
+    }
+  }
+}
+```
+
+## Statistics formulas and notation
+
+- Overs notation: `floor(legalBalls / 6) + (legalBalls % 6) / 10`; for example,
+  14 legal balls is `2.2` (not decimal `2.33`).
+- Current run rate: `totalRuns / legalBalls * 6`; `0` when no legal ball has
+  been bowled.
+- Required run rate: `max(target - runs, 0) / remainingLegalBalls * 6`;
+  `0` when the target is met or no balls remain, and `null` when no chase
+  target exists.
+- Batter strike rate: `runs / ballsFaced * 100`; `0` for zero balls faced.
+- Bowler economy: persisted bowler runs conceded divided by legal balls,
+  multiplied by six; `0` for zero legal balls. It uses integer legal balls,
+  never decimal overs.
+
+Rates are rounded to two decimal places in these read-model APIs. All four
+endpoints use the existing `{ success, message, data }` success envelope and
+centralized error envelope. Invalid ObjectIds return `400`; valid but missing
+match IDs return `404`.
+
 ## Status codes
 
 - `200`: successful retrieval or match control operation

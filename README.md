@@ -335,14 +335,11 @@ match-specific playing XIs, innings state, result state, and optimistic
 concurrency support. Ball events contain unique event IDs and match-specific
 sequence numbers.
 
-The following validations are intentionally deferred to future match
-services:
-
-- Verifying that every XI member belongs to the associated team
-- Verifying match, team, player, and user references across collections
-- Verifying active batter/bowler membership and innings transitions
-- Persisting and broadcasting events atomically
-- Preventing duplicate active simulator timers
+Match services verify that every playing-XI member belongs to the selected
+team, validate references across collections, validate active batter/bowler
+membership and innings transitions, and persist match state with ball events
+in one transaction before publishing. The simulator prevents duplicate active
+timers per match in its single backend process.
 
 ### Cricket Scoring Engine
 
@@ -361,8 +358,9 @@ npm run build
 
 The engine currently covers MVP T20 innings, legal and illegal deliveries,
 extras, wickets, strike rotation, innings completion, and win/tie
-calculation. Database persistence, random simulation, REST APIs, and
-Socket.IO remain separate future tasks.
+calculation. Database persistence, seeded match simulation, and match/team
+REST APIs (including scorecard, summary, statistics, and commentary reads) are
+implemented in separate services. Socket.IO remains a future task.
 
 ### Automatic Match Simulation
 
@@ -422,20 +420,12 @@ Implemented REST API documentation:
 
 - [Match and Team API Guide](docs/api.md)
 - [Postman Collection](docs/postman/Krikbuzz-Live.postman_collection.json)
+- [Thunder Client Collection](docs/thunder-client/Krikbuzz-Live.thunder-collection.json)
+- [Thunder Client Local Environment](docs/thunder-client/Krikbuzz-Live.local-environment.json)
 
-API documentation will be updated after implementation
-and verification against the original challenge contracts.
-
-Planned API categories:
-
-- Authentication
-- Match Management
-- Ball Events
-- Scorecards
-- Predictions
-- Leaderboard
-- Fan Chat
-- AI Insights
+The implemented match read APIs include scorecard, summary, statistics, and
+commentary. See the API guide for request parameters, response details,
+calculation formulas, and unsupported MVP statistics.
 
 ## ⚡ WebSocket Communication
 
@@ -501,8 +491,18 @@ Planned testing coverage:
 - AI response grounding.
 - AI service failure handling.
 
-Test commands and verified results will be added
-after implementation.
+Backend verification commands:
+
+```bash
+cd backend
+npm test
+npm run typecheck
+npm run build
+```
+
+For Day 2 Step 7, the complete backend suite passed (51 tests), and the
+TypeScript check and production build completed successfully. Frontend,
+Socket.IO, prediction, chat, and AI test coverage remains future work.
 
 ## 📅 Six-Day Development Roadmap
 

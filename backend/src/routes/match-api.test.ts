@@ -9,6 +9,8 @@ import { Team } from '../models/team.model.js'
 import { Player } from '../models/player.model.js'
 import { Match } from '../models/match.model.js'
 import { BallEvent } from '../models/ball-event.model.js'
+import type { ValidatedScoringEvent } from '../engine/event-validator.js'
+import { MatchPersistenceService } from '../services/match-persistence.service.js'
 import { generateAccessToken } from '../utils/jwt.js'
 
 let adminUser: InstanceType<typeof User>
@@ -20,6 +22,7 @@ let teamBId = ''
 let teamAPlayers: Types.ObjectId[] = []
 let teamBPlayers: Types.ObjectId[] = []
 let matchId = ''
+let readModelMatchId = ''
 
 describe('Match and Team REST API integration', () => {
   beforeAll(async () => {
@@ -64,6 +67,10 @@ describe('Match and Team REST API integration', () => {
   })
 
   afterAll(async () => {
+    if (readModelMatchId) {
+      await BallEvent.deleteMany({ matchId: readModelMatchId }).exec()
+      await Match.deleteOne({ _id: readModelMatchId }).exec()
+    }
     if (matchId) {
       await BallEvent.deleteMany({ matchId }).exec()
       await Match.deleteOne({ _id: matchId }).exec()
@@ -87,6 +94,249 @@ describe('Match and Team REST API integration', () => {
 
     const missing = await request(app).get('/api/teams/507f1f77bcf86cd799439099')
     expect(missing.status).toBe(404)
+  })
+
+  it('returns scorecard, summary, statistics, and commentary for a scheduled match', async () => {
+    const body = {
+      title: 'Scheduled Statistics Test',
+      teamAId,
+      teamBId,
+      teamAPlayingXI: teamAPlayers.map(String),
+      teamBPlayingXI: teamBPlayers.map(String),
+      format: 'T20',
+      venue: 'API Test Venue',
+      scheduledAt: new Date(Date.now() + 60_000).toISOString(),
+      simulationEnabled: false,
+    }
+    const created = await request(app)
+      .post('/api/matches')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(body)
+    expect(created.status).toBe(201)
+    const scheduledMatchId = created.body.data.match._id as string
+
+    const [scorecard, summary, statistics, commentary] = await Promise.all([
+      request(app).get(`/api/matches/${scheduledMatchId}/scorecard`),
+      request(app).get(`/api/matches/${scheduledMatchId}/summary`),
+      request(app).get(`/api/matches/${scheduledMatchId}/statistics`),
+      request(app)
+        .get(`/api/matches/${scheduledMatchId}/commentary`)
+        .query({ afterSequence: 0, limit: 10 }),
+    ])
+
+    expect(scorecard.status).toBe(200)
+    expect(scorecard.body.data.scorecard.status).toBe('scheduled')
+    expect(scorecard.body.data.scorecard.innings).toEqual([])
+
+    expect(summary.status).toBe(200)
+    expect(summary.body.data.summary.matchId).toBe(scheduledMatchId)
+    expect(summary.body.data.summary.currentInnings).toBeNull()
+    expect(summary.body.data.summary.currentScore).toBeNull()
+
+    expect(statistics.status).toBe(200)
+    expect(statistics.body.data.statistics.innings).toEqual([])
+
+    expect(commentary.status).toBe(200)
+    expect(commentary.body.data.items).toEqual([])
+    expect(commentary.body.data.pagination).toMatchObject({
+      afterSequence: 0,
+      limit: 10,
+      hasMore: false,
+    })
+
+    readModelMatchId = scheduledMatchId
+    const persistence = new MatchPersistenceService()
+    const started = await persistence.startMatch(scheduledMatchId)
+    expect(started?.status).toBe('live')
+    const zeroBallSummary = await request(app)
+      .get(`/api/matches/${scheduledMatchId}/summary`)
+    expect(zeroBallSummary.body.data.summary.currentRunRate).toBe(0)
+
+    const events: ValidatedScoringEvent[] = [
+      {
+        sequenceNumber: 1,
+        inningsNumber: 1,
+        overNumber: 0,
+        ballNumber: 1,
+        batterId: String(teamAPlayers[0]),
+        bowlerId: String(teamBPlayers[0]),
+        runsOffBat: 1,
+        extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
+        totalRuns: 1,
+        isLegalDelivery: true,
+        wicket: { isWicket: false },
+        commentary: 'A single from the first batter.',
+      },
+      {
+        sequenceNumber: 2,
+        inningsNumber: 1,
+        overNumber: 0,
+        ballNumber: 2,
+        batterId: String(teamAPlayers[1]),
+        bowlerId: String(teamBPlayers[0]),
+        runsOffBat: 4,
+        extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
+        totalRuns: 4,
+        isLegalDelivery: true,
+        wicket: {
+          isWicket: true,
+          dismissalType: 'caught',
+          dismissedPlayerId: String(teamAPlayers[1]),
+        },
+        commentary: 'Four and a wicket.',
+      },
+      {
+        sequenceNumber: 3,
+        inningsNumber: 1,
+        overNumber: 0,
+        ballNumber: 3,
+        batterId: String(teamAPlayers[2]),
+        bowlerId: String(teamBPlayers[0]),
+        runsOffBat: 0,
+        extras: { wides: 1, noBalls: 0, byes: 0, legByes: 0 },
+        totalRuns: 1,
+        isLegalDelivery: false,
+        wicket: { isWicket: false },
+        commentary: 'Wide.',
+      },
+      {
+        sequenceNumber: 4,
+        inningsNumber: 1,
+        overNumber: 0,
+        ballNumber: 3,
+        batterId: String(teamAPlayers[2]),
+        bowlerId: String(teamBPlayers[0]),
+        runsOffBat: 0,
+        extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
+        totalRuns: 0,
+        isLegalDelivery: true,
+        wicket: { isWicket: false },
+        commentary: 'Dot ball.',
+      },
+    ]
+    for (const event of events) {
+      expect(await persistence.persistBallEvent(scheduledMatchId, event)).not.toBeNull()
+    }
+
+    const [scoredScorecard, scoredSummary, scoredStatistics, firstCommentaryPage] =
+      await Promise.all([
+        request(app).get(`/api/matches/${scheduledMatchId}/scorecard`),
+        request(app).get(`/api/matches/${scheduledMatchId}/summary`),
+        request(app).get(`/api/matches/${scheduledMatchId}/statistics`),
+        request(app)
+          .get(`/api/matches/${scheduledMatchId}/commentary`)
+          .query({ afterSequence: 0, limit: 2 }),
+      ])
+    const scoredInnings = scoredScorecard.body.data.scorecard.innings[0]
+    expect(scoredInnings.totalRuns).toBe(6)
+    expect(scoredInnings.totalWickets).toBe(1)
+    expect(scoredInnings.legalBalls).toBe(3)
+    expect(scoredInnings.overs).toBe(0.3)
+    expect(scoredInnings.extras.total).toBe(1)
+    expect(scoredInnings.batting[0]).toMatchObject({
+      battingPosition: 1,
+      runs: 1,
+      ballsFaced: 1,
+      strikeRate: 100,
+      status: 'batting',
+    })
+    expect(scoredInnings.batting[1]).toMatchObject({
+      runs: 4,
+      fours: 1,
+      strikeRate: 400,
+      status: 'dismissed',
+      dismissal: { type: 'caught' },
+    })
+    expect(scoredInnings.batting[2].isCurrentStriker).toBe(true)
+    expect(scoredInnings.bowling[0]).toMatchObject({
+      legalBalls: 3,
+      runsConceded: 6,
+      wickets: 1,
+      wides: 1,
+      economy: 12,
+      isCurrentBowler: true,
+    })
+    expect(scoredSummary.body.data.summary.currentScore).toEqual({
+      runs: 6,
+      wickets: 1,
+    })
+    expect(scoredSummary.body.data.summary.currentRunRate).toBe(12)
+    expect(scoredSummary.body.data.summary.recentDeliveries).toHaveLength(4)
+    expect(scoredSummary.body.data.summary.lastEventSequence).toBe(4)
+    expect(scoredStatistics.body.data.statistics.innings[0]).toMatchObject({
+      boundaryCount: { fours: 1, sixes: 0, total: 1 },
+      dotBallCount: 1,
+      extras: { wides: 1, total: 1 },
+      fallOfWickets: [
+        { wicket: 1, runs: 5, deliveryNotation: '0.2' },
+      ],
+      previousPartnerships: [{ runs: 5, legalBalls: 2 }],
+      currentPartnership: { runs: 1, legalBalls: 1 },
+      overByOver: [
+        { overNumber: 0, runs: 6, legalBalls: 3, runRate: 12 },
+      ],
+    })
+    expect(firstCommentaryPage.body.data.items).toHaveLength(2)
+    expect(firstCommentaryPage.body.data.items[1]).toMatchObject({
+      sequenceNumber: 2,
+      deliveryNotation: '0.2',
+      outcome: 'Wicket (caught)',
+      commentary: 'Four and a wicket.',
+    })
+    expect(firstCommentaryPage.body.data.pagination.hasMore).toBe(true)
+
+    const secondCommentaryPage = await request(app)
+      .get(`/api/matches/${scheduledMatchId}/commentary`)
+      .query({ afterSequence: 2, limit: 2 })
+    expect(secondCommentaryPage.body.data.items.map(
+      (item: { sequenceNumber: number }) => item.sequenceNumber,
+    )).toEqual([3, 4])
+    expect(secondCommentaryPage.body.data.pagination.nextAfterSequence).toBe(4)
+
+    await BallEvent.create({
+      matchId: scheduledMatchId,
+      eventId: `uncommitted-event-${Date.now()}`,
+      sequenceNumber: 5,
+      inningsNumber: 1,
+      overNumber: 0,
+      ballNumber: 4,
+      batterId: teamAPlayers[2],
+      bowlerId: teamBPlayers[0],
+      runsOffBat: 6,
+      extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
+      totalRuns: 6,
+      isLegalDelivery: true,
+      wicket: { isWicket: false },
+      commentary: 'Uncommitted test event.',
+    })
+    const [afterCommittedCursor, statsAfterUncommittedInsert] = await Promise.all([
+      request(app)
+        .get(`/api/matches/${scheduledMatchId}/commentary`)
+        .query({ afterSequence: 4, limit: 2 }),
+      request(app).get(`/api/matches/${scheduledMatchId}/statistics`),
+    ])
+    expect(afterCommittedCursor.body.data.items).toEqual([])
+    expect(statsAfterUncommittedInsert.status).toBe(200)
+    expect(statsAfterUncommittedInsert.body.data.statistics.innings[0].boundaryCount)
+      .toEqual({ fours: 1, sixes: 0, total: 1 })
+  })
+
+  it('validates match IDs and returns 404 for missing match read models', async () => {
+    const invalid = await request(app).get('/api/matches/not-an-object-id/scorecard')
+    expect(invalid.status).toBe(400)
+
+    const missingId = '507f1f77bcf86cd799439099'
+    const [scorecard, summary, statistics, commentary] = await Promise.all([
+      request(app).get(`/api/matches/${missingId}/scorecard`),
+      request(app).get(`/api/matches/${missingId}/summary`),
+      request(app).get(`/api/matches/${missingId}/statistics`),
+      request(app).get(`/api/matches/${missingId}/commentary`),
+    ])
+
+    expect(scorecard.status).toBe(404)
+    expect(summary.status).toBe(404)
+    expect(statistics.status).toBe(404)
+    expect(commentary.status).toBe(404)
   })
 
   it('rejects unauthenticated and normal-user match creation', async () => {
@@ -168,6 +418,27 @@ describe('Match and Team REST API integration', () => {
       .post(`/api/matches/${matchId}/start`)
       .set('Authorization', `Bearer ${adminToken}`)
     expect(duplicateStart.status).toBe(200)
+
+    const [liveScorecard, liveSummary] = await Promise.all([
+      request(app).get(`/api/matches/${matchId}/scorecard`),
+      request(app).get(`/api/matches/${matchId}/summary`),
+    ])
+    expect(liveScorecard.status).toBe(200)
+    expect(liveScorecard.body.data.scorecard.innings).toHaveLength(1)
+    expect(liveScorecard.body.data.scorecard.innings[0].batting).toHaveLength(11)
+    expect(liveScorecard.body.data.scorecard.innings[0].batting[0].battingPosition)
+      .toBe(1)
+    expect(liveScorecard.body.data.scorecard.innings[0].batting[0].status)
+      .toBe('batting')
+    expect(liveScorecard.body.data.scorecard.innings[0].batting[2].status)
+      .toBe('yet_to_bat')
+    expect(liveScorecard.body.data.scorecard.innings[0].bowling).toHaveLength(1)
+    expect(liveScorecard.body.data.scorecard.innings[0].bowling[0].isCurrentBowler)
+      .toBe(true)
+    expect(liveSummary.status).toBe(200)
+    expect(liveSummary.body.data.summary.status).toBe('live')
+    expect(liveSummary.body.data.summary.currentInnings).toBe(1)
+    expect(Number.isFinite(liveSummary.body.data.summary.currentRunRate)).toBe(true)
 
     const startConflict = await request(app)
       .post(`/api/matches/${matchId}/start`)

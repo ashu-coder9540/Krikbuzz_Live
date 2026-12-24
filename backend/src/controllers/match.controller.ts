@@ -2,8 +2,10 @@ import type { RequestHandler } from 'express'
 import type { AuthenticatedRequest } from '../middleware/auth.middleware.js'
 import type { CreateMatchInput } from '../services/match.service.js'
 import { MatchService } from '../services/match.service.js'
+import { ScorecardService } from '../services/scorecard.service.js'
 
 const matchService = new MatchService()
+const scorecardService = new ScorecardService()
 
 export const listMatches: RequestHandler = async (request, response) => {
   const query = (response.locals.validated?.query ?? {}) as {
@@ -93,5 +95,52 @@ export const getMatchEvents: RequestHandler = async (request, response) => {
     success: true,
     message: 'Match events retrieved successfully',
     data: result,
+  })
+}
+
+export const getMatchScorecard: RequestHandler = async (request, response) => {
+  const scorecard = await scorecardService.getScorecard(String(request.params.id))
+  response.status(200).json({
+    success: true,
+    message: 'Match scorecard retrieved successfully',
+    data: { scorecard },
+  })
+}
+
+export const getMatchSummary: RequestHandler = async (request, response) => {
+  const summary = await scorecardService.getSummary(String(request.params.id))
+  response.status(200).json({
+    success: true,
+    message: 'Match summary retrieved successfully',
+    data: { summary },
+  })
+}
+
+export const getMatchStatistics: RequestHandler = async (request, response) => {
+  const statistics = await scorecardService.getStatistics(String(request.params.id))
+  response.status(200).json({
+    success: true,
+    message: 'Match statistics retrieved successfully',
+    data: { statistics },
+  })
+}
+
+export const getMatchCommentary: RequestHandler = async (request, response) => {
+  const query = (response.locals.validated?.query ?? {
+    afterSequence: 0,
+    limit: 50,
+  }) as {
+    inningsNumber?: number
+    afterSequence: number
+    limit: number
+  }
+  const commentary = await scorecardService.getCommentary(
+    String(request.params.id),
+    query,
+  )
+  response.status(200).json({
+    success: true,
+    message: 'Match commentary retrieved successfully',
+    data: commentary,
   })
 }

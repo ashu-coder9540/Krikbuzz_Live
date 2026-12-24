@@ -463,6 +463,90 @@
       "headers": [{ "name": "Authorization", "value": "Bearer {{adminToken}}" }],
       "params": [],
       "tests": []
+    },
+    {
+      "_id": "kb-match-scorecard",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-matches",
+      "name": "Get match scorecard (expect 200)",
+      "url": "{{baseUrl}}/api/matches/{{matchId}}/scorecard",
+      "method": "GET",
+      "sortNum": 4500,
+      "created": "2026-12-24T00:00:00.000Z",
+      "modified": "2026-12-24T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "postReq": {
+        "inlineScripts": [
+          {
+            "script": "tc.test('HTTP 200', function () { if (tc.response.status !== 200) throw new Error('Expected HTTP 200'); });\ntc.test('scorecard contains innings array', function () { if (!Array.isArray(tc.response.json.data.scorecard.innings)) throw new Error('Missing innings array'); });"
+          }
+        ]
+      }
+    },
+    {
+      "_id": "kb-match-summary",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-matches",
+      "name": "Get match summary (expect 200)",
+      "url": "{{baseUrl}}/api/matches/{{matchId}}/summary",
+      "method": "GET",
+      "sortNum": 4600,
+      "created": "2026-12-24T00:00:00.000Z",
+      "modified": "2026-12-24T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "postReq": {
+        "inlineScripts": [
+          {
+            "script": "tc.test('HTTP 200', function () { if (tc.response.status !== 200) throw new Error('Expected HTTP 200'); });\ntc.test('summary contains status and sequence', function () { var summary = tc.response.json.data.summary; if (!summary.status || typeof summary.lastEventSequence !== 'number') throw new Error('Missing summary fields'); });"
+          }
+        ]
+      }
+    },
+    {
+      "_id": "kb-match-statistics",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-matches",
+      "name": "Get match statistics (expect 200)",
+      "url": "{{baseUrl}}/api/matches/{{matchId}}/statistics",
+      "method": "GET",
+      "sortNum": 4700,
+      "created": "2026-12-24T00:00:00.000Z",
+      "modified": "2026-12-24T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "postReq": {
+        "inlineScripts": [
+          {
+            "script": "tc.test('HTTP 200', function () { if (tc.response.status !== 200) throw new Error('Expected HTTP 200'); });\ntc.test('statistics contain innings array', function () { if (!Array.isArray(tc.response.json.data.statistics.innings)) throw new Error('Missing innings array'); });"
+          }
+        ]
+      }
+    },
+    {
+      "_id": "kb-match-commentary",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-matches",
+      "name": "Get match commentary (sequence cursor; expect 200)",
+      "url": "{{baseUrl}}/api/matches/{{matchId}}/commentary?afterSequence=0&limit=50",
+      "method": "GET",
+      "sortNum": 4800,
+      "created": "2026-12-24T00:00:00.000Z",
+      "modified": "2026-12-24T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "postReq": {
+        "inlineScripts": [
+          {
+            "script": "tc.test('HTTP 200', function () { if (tc.response.status !== 200) throw new Error('Expected HTTP 200'); });\ntc.test('commentary has cursor pagination', function () { var data = tc.response.json.data; if (!Array.isArray(data.items) || typeof data.pagination.nextAfterSequence !== 'number') throw new Error('Missing commentary page'); });"
+          }
+        ]
+      }
     }
   ],
   "settings": {

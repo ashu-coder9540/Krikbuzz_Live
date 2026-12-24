@@ -20,8 +20,7 @@ add requests for proposed or unimplemented APIs.
    fan** once, then **Fan login**. Registration never grants admin access.
 7. Run **Admin login** and **Fan login**. Copy `data.accessToken` from each
    response into `adminToken` or `userToken` in the selected local environment.
-   The collection avoids automatic script-based token extraction for
-   compatibility with Thunder Client versions that do not support scripts.
+   Token values remain local environment data and are not committed.
 8. Run **List teams**. From its `data.items`, copy the `_id` of the India team
    (`shortName: "IND"`) into `teamAId` and Australia (`shortName: "AUS"`) into
    `teamBId`. Run each **Get team players** request and copy 11 player `_id`
@@ -58,6 +57,10 @@ responses use `{ "success": true, "message": "...", "data": ... }`; errors use
 | Matches - Read and Create | Create match as admin | 201; copy `data.match._id` to `matchId`. |
 | Matches - Read and Create | Get match details | 200; `data.match` includes populated team and playing-XI fields. |
 | Matches - Read and Create | Get ball event history | 200; checks `data.items` and cursor pagination. This is a sequence cursor (`afterSequence`), not page-number pagination. |
+| Matches - Read and Create | Get match scorecard | 200; the request runs post-response assertions for the HTTP status and `data.scorecard.innings` array. |
+| Matches - Read and Create | Get match summary | 200; assertions check status and `lastEventSequence`. |
+| Matches - Read and Create | Get match statistics | 200; assertions check `data.statistics.innings` is an array. |
+| Matches - Read and Create | Get match commentary | 200; assertions check `data.items` and sequence-cursor pagination. |
 | QA - Authentication and Authorization | Create match without token | 401. |
 | QA - Authentication and Authorization | Create match with fan token | 403. |
 | QA - Authentication and Authorization | Get current user without token | 401. |
@@ -77,7 +80,8 @@ simulation may begin after Start, so proceed promptly to Pause. The match
 listing filters are `status`, `teamId`, `page`, `limit`, and `sort`; team and
 player listing pagination supports `page` and `limit`. Event history filters
 are `inningsNumber`, `afterSequence`, and `limit` (the endpoint responds with a
-sequence cursor).
+sequence cursor). Commentary also supports these bounded cursor parameters;
+`limit` is restricted to 1–100.
 
 ## Manual setup if import is unavailable
 
@@ -90,7 +94,11 @@ headers exactly as present there, and select the local environment. The two
 match-creation QA requests use the same validated match payload as the
 admin-create request but omit the admin token or use the fan token,
 respectively. Request names include expected statuses so they can be checked
-manually without Thunder Client test-script support.
+manually. On Thunder Client versions that do not import `postReq.inlineScripts`,
+open each added request's **Tests** / **Post Response** tab and add equivalent
+checks: HTTP status is 200, then verify the documented `data` shape in the
+table. Postman requests include executable `pm.test` status and response-shape
+assertions.
 
 ## Contract notes
 
@@ -102,6 +110,7 @@ manually without Thunder Client test-script support.
 - Match lifecycle routes are admin-only. Start is valid only for a scheduled
   match; pause for live/innings-break; resume for paused; cancellation is
   rejected for already completed/cancelled matches.
-- This is a QA request collection, not an automated runner. Expected statuses
-  are documented in request names and this guide; compare the returned status
-  after each send.
+- Send each request individually for the documented status and output checks.
+  The four new read-model requests also run post-response assertions in
+  Thunder Client's **Tests/Results** panel; the Postman equivalents use
+  `pm.test` assertions and can be run with Collection Runner.
