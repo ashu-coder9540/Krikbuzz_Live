@@ -429,9 +429,8 @@ npm run test:sockets
 ```
 
 A compatible client can connect with polling and WebSocket transports and
-send `connection:ping` using an acknowledgement callback. Match rooms,
-cricket event broadcasting, authenticated socket actions and Socket.IO
-reconnection recovery are not implemented by this Step 1 setup.
+send `connection:ping` using an acknowledgement callback. The public viewer
+uses the room, broadcast and recovery features described below.
 
 ### Match Rooms and Subscriptions
 
@@ -574,9 +573,24 @@ Set `VITE_SOCKET_URL` to the backend origin without `/api`.
 
 `SocketProvider` manages a shared Socket.IO connection. `useSocket()`
 reports connection state. `useLiveMatch(matchId)` subscribes to a room,
-loads the REST summary and applies committed updates. Reconnecting refreshes
-the snapshot and latest six deliveries. Full missed-event replay is pending.
+loads the REST summary and applies committed updates. Active rooms recover
+missed deliveries after reconnection or a detected gap.
 See the [Socket.IO guide](docs/socket-api.md) for examples and manual checks.
+
+### Reconnection and missed events (Day 3 Step 7)
+
+The dashboard keeps the last known score visible during an outage. After a
+room acknowledges rejoining, the client reads the MongoDB-backed summary,
+pages through missing deliveries and reconciles newer buffered updates.
+Match details also refresh the scorecard. Historical balls fill commentary
+without adding runs again. A failed recovery shows a warning and Retry.
+Recovery is bounded and cannot guarantee exactly-once delivery.
+
+Run `npm test`, `npm run lint` and `npm run build` in `frontend`.
+In `backend`, use an isolated test replica set for `npm test`, then run
+`npm run typecheck` and `npm run build`. For a manual check, open a live
+match's Commentary tab, disconnect through several deliveries, reconnect
+and compare sequence numbers, scorecard and status with the REST endpoints.
 
 ### Match dashboard (Day 3 Step 5)
 

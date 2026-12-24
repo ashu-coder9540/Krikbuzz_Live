@@ -267,6 +267,11 @@ describe('Match and Team REST API integration', () => {
     expect(scoredSummary.body.data.summary.currentRunRate).toBe(12)
     expect(scoredSummary.body.data.summary.recentDeliveries).toHaveLength(4)
     expect(scoredSummary.body.data.summary.lastEventSequence).toBe(4)
+    const { matchVersion } = scoredSummary.body.data.summary
+    expect(matchVersion).toBeGreaterThan(0)
+    expect(scoredScorecard.body.data.scorecard).toMatchObject({ matchVersion, lastEventSequence: 4 })
+    expect(scoredStatistics.body.data.statistics.matchVersion).toBe(matchVersion)
+    expect(scoredSummary.body.data.summary.recentDeliveries[3].eventId).toEqual(expect.any(String))
     expect(scoredStatistics.body.data.statistics.innings[0]).toMatchObject({
       boundaryCount: { fours: 1, sixes: 0, total: 1 },
       dotBallCount: 1,

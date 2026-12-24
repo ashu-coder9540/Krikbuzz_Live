@@ -32,6 +32,7 @@ interface PlayerSnapshot extends Pick<IPlayer, 'name'> {
 interface EventSnapshot
   extends Pick<
     BallEventData,
+    | 'eventId'
     | 'sequenceNumber'
     | 'inningsNumber'
     | 'overNumber'
@@ -285,6 +286,8 @@ function formatCommentaryEvent(
   const dismissedPlayerId =
     event.wicket.dismissedPlayerId ?? event.batterId
   return {
+    eventId: event.eventId,
+    timestamp: event.createdAt,
     sequenceNumber: event.sequenceNumber,
     inningsNumber: event.inningsNumber,
     deliveryNotation: `${event.overNumber}.${event.ballNumber}`,
@@ -468,6 +471,8 @@ export class ScorecardService {
     const snapshot = await this.loadSnapshot(matchId)
     return {
       matchId: String(snapshot.match._id),
+      matchVersion: snapshot.match.__v,
+      lastEventSequence: snapshot.match.lastEventSequence,
       title: snapshot.match.title,
       status: snapshot.match.status,
       innings: snapshot.match.innings.map((innings) =>
@@ -542,6 +547,7 @@ export class ScorecardService {
         formatCommentaryEvent(event, players),
       ),
       lastEventSequence: match.lastEventSequence,
+      matchVersion: match.__v,
       result: matchResultView(match, teams),
     }
   }
@@ -553,6 +559,7 @@ export class ScorecardService {
     return {
       matchId: String(snapshot.match._id),
       lastEventSequence: snapshot.match.lastEventSequence,
+      matchVersion: snapshot.match.__v,
       innings: snapshot.match.innings.map((innings) =>
         buildAdvancedInningsStatistics(innings, events, snapshot.players),
       ),

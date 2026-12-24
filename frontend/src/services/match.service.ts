@@ -20,6 +20,7 @@ interface PlayerRef { id: string; name?: string }
 
 // Subset used by the live viewer. Summary deliveries differ from match:ball.
 export interface Summary {
+  matchVersion: number
   matchId: string
   title: string
   status: MatchStatus

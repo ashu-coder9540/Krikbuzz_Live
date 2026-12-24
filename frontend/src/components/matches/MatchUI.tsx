@@ -3,6 +3,7 @@ import { RefreshCw, Radio } from 'lucide-react'
 import type { MatchStatus } from '../../types/socket.types'
 import type { Team } from '../../types/match.types'
 import ConnectionStatus from '../ConnectionStatus'
+import type { SyncStatus } from '../../services/match-subscription.service'
 
 const badges = {
   live: ['Live', 'bg-accent-400/10 text-accent-400'],
@@ -33,12 +34,12 @@ export function TeamBadge({ team, large = false }: { team: Team; large?: boolean
   </span>
 }
 
-export function SimulationBar() {
+export function SimulationBar({ sync }: { sync?: SyncStatus }) {
   return <div className="flex flex-wrap items-center justify-between gap-2">
     <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.14em] text-slate-400">
       <Radio size={16} aria-hidden /> Simulated cricket
     </span>
-    <ConnectionStatus />
+    <ConnectionStatus sync={sync} />
   </div>
 }
 

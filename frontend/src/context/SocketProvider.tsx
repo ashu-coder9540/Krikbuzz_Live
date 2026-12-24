@@ -32,13 +32,14 @@ export function SocketProvider({ children }: PropsWithChildren) {
       status: socket.active ? 'reconnecting' : 'disconnected', error: null,
     })
     const failed = (error: Error) => setConnection({ status: 'error', error: error.message })
+    const exhausted = () => failed(new Error('Automatic retries exhausted'))
     const opening = () => setConnection({ status: 'connecting', error: null })
 
     socket.on('connect', connected).on('disconnect', disconnected).on('connect_error', failed)
-    socket.io.on('open', opening).on('reconnect_attempt', reconnecting)
+    socket.io.on('open', opening).on('reconnect_attempt', reconnecting).on('reconnect_failed', exhausted)
     return () => {
       socket.off('connect', connected).off('disconnect', disconnected).off('connect_error', failed)
-      socket.io.off('open', opening).off('reconnect_attempt', reconnecting)
+      socket.io.off('open', opening).off('reconnect_attempt', reconnecting).off('reconnect_failed', exhausted)
       socket.disconnect()
     }
   }, [])

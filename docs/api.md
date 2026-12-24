@@ -172,6 +172,11 @@ Example response:
 
 `GET /api/matches/:id/scorecard`
 
+Scorecard, summary and statistics responses include `matchVersion` (the
+persisted match revision) and `lastEventSequence` (the committed delivery
+cursor). A pause can advance the version without advancing the cursor.
+Summary and commentary delivery rows also expose `eventId` and `timestamp`.
+
 Public endpoint. Returns committed innings state, batting and bowling
 scorecards, team details, extras, innings status, target, and match result.
 Batting rows follow the persisted batting order and include the batter's

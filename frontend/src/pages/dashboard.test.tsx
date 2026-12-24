@@ -138,7 +138,7 @@ it('retains authoritative chase rates and player IDs', () => {
     matchId: id, title: '', status: 'live', currentInnings: 2, currentScore: null,
     currentOvers: null, currentRunRate: null, requiredRunRate: null, runsRequired: null,
     remainingLegalBalls: null, target: null, currentStriker: null, nonStriker: null, currentBowler: null,
-    recentDeliveries: [], lastEventSequence: 0, result: { type: null, winner: null, summary: '' },
+    recentDeliveries: [], matchVersion: 1, lastEventSequence: 0, result: { type: null, winner: null, summary: '' },
   }, null)
   const updated = applyEvent(initial, { type: 'match:score:update', payload: {
     matchId: id, matchVersion: 2, sequenceNumber: 1, inningsNumber: 2, status: 'live',

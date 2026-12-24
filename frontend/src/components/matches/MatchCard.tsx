@@ -69,7 +69,8 @@ export function MatchCard({ item, subscribe, featured = false, stale }: Props) {
           </time>
           {featured && <span className="inline-flex items-center gap-2 rounded-lg bg-accent-400 px-4 py-2.5 text-sm font-bold text-navy-950">View match <ArrowUpRight size={16} /></span>}
         </div>
-        {warning ? <p className="text-xs text-amber-300">Last known score · Updates interrupted</p> :
+        {warning ? <p role="status" className="text-xs text-amber-300">Last known score · {view.isLoading ?
+          'Recovering missed updates...' : view.error ? 'Unable to synchronize. Open match to retry.' : 'Updates interrupted'}</p> :
           active(status) && !subscribe && <p className="text-xs text-slate-400">Snapshot · Refreshes periodically</p>}
       </div>
     </div>

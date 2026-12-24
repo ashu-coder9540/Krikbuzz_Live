@@ -26,12 +26,19 @@ export function MatchTabs({ item, game, children }: { item: Match; game: Present
   const selected = choice ?? (second ? 2 : 1)
   const started = status !== 'scheduled' && (selected === 2 ? second : item.innings.length > 0)
   const report = tab !== 'live' && tab !== 'info'
-  const revision = [sequence, live?.matchVersion ?? item.__v, status].join(':')
-  const scores = useMatchReport(item._id, started && tab === 'scorecard', sequence, revision, fetchScorecard)
-  const stats = useMatchReport(item._id, started && tab === 'statistics', sequence, revision, fetchStatistics)
-  const card = scores.data?.innings.find(row => row.inningsNumber === selected)
+  const version = live?.matchVersion ?? item.__v
+  const cached = live?.recoveredScorecard
+  const currentCard = cached?.matchVersion === version && cached.lastEventSequence === sequence
+  const revision = [sequence, version, status, live?.recoveryRevision].join(':')
+  const scores = useMatchReport(item._id, started && !currentCard && tab === 'scorecard', sequence, revision, fetchScorecard, version)
+  const stats = useMatchReport(item._id, started && tab === 'statistics', sequence, revision, fetchStatistics, version)
+  // Keep the latest verified figures visible while the next revision loads.
+  const data = cached && (!scores.data || cached.matchVersion >= scores.data.matchVersion) ? cached : scores.data
+  const card = data?.innings.find(row => row.inningsNumber === selected)
   const figures = stats.data?.innings.find(row => row.inningsNumber === selected)
-  const resource = tab === 'scorecard' ? scores : stats
+  const resource = tab === 'scorecard' ? {
+    ...scores, data, error: currentCard ? undefined : scores.error, refreshing: !currentCard && scores.refreshing,
+  } : stats
   function navigate(key: keyof typeof tabs) {
     const next = new URLSearchParams(params)
     if (key === 'live') next.delete('tab')
@@ -83,7 +90,7 @@ export function MatchTabs({ item, game, children }: { item: Match; game: Present
           {status === 'completed' || status === 'cancelled' ? 'No innings recorded.' : 'This innings has not started yet.'}
         </p> : tab === 'commentary' ?
           <CommentaryFeed key={selected} item={item} innings={selected} sequence={sequence}
-            secondStarted={second} recent={live?.recentDeliveries ?? []} /> : <>
+            secondStarted={second} recent={live?.history ?? []} /> : <>
           {resource.error && <ErrorState message={resource.error} retry={resource.retry} />}
           {!resource.data && !resource.error && <Skeleton detail />}
           {resource.data && <div className="caption h-4" role="status">

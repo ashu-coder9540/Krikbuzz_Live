@@ -57,6 +57,8 @@ export interface InningsCard {
 }
 
 export interface Scorecard {
+  matchVersion: number
+  lastEventSequence: number
   matchId: string
   status: MatchStatus
   innings: InningsCard[]
@@ -86,6 +88,7 @@ export interface InningsStats {
   overByOver: { overNumber: number; runs: number; cumulativeRuns: number; overs: number; runRate: number }[]
 }
 export interface Statistics {
+  matchVersion: number
   matchId: string
   lastEventSequence: number
   innings: InningsStats[]

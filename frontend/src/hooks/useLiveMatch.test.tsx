@@ -48,8 +48,8 @@ const other = '507f1f77bcf86cd799439012'
 const summary = (matchId = id, sequence = 0) => ({ data: { data: { summary: {
   matchId, title: 'India vs Australia', status: 'live', currentInnings: 1,
   currentScore: { runs: sequence, wickets: 0 }, currentOvers: 0,
-  lastEventSequence: sequence, result: { type: null, winner: null, summary: '' },
-  recentDeliveries: sequence ? [{ sequenceNumber: sequence, commentary: 'Single',
+  matchVersion: sequence + 1, lastEventSequence: sequence, result: { type: null, winner: null, summary: '' },
+  recentDeliveries: sequence ? [{ sequenceNumber: sequence, inningsNumber: 1, eventId: 'e' + sequence, commentary: 'Single',
     runs: { total: 1 }, wicket: { isWicket: false } }] : [],
 } } } })
 const ball = (sequenceNumber: number) => ({
@@ -81,6 +81,7 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup()
   await Promise.resolve()
+  vi.useRealTimers()
   vi.clearAllMocks()
   tokenStorage.clear()
 })
@@ -304,12 +305,168 @@ describe('live match integration', () => {
   it('renders the public page inside AuthProvider and updates without refresh', async () => {
     render(<AuthProvider><LiveMatchTestPage /></AuthProvider>, { wrapper })
     await act(async () => {})
-    expect(screen.getByText('Connected')).toBeTruthy()
+    expect(screen.getByText('Live updates connected')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Match ID'), { target: { value: id } })
     fireEvent.click(screen.getByText('Subscribe'))
     await act(async () => {})
     act(() => fake.fire('match:score:update', score))
     expect(screen.getByText('4/1')).toBeTruthy()
     expect(tokenStorage.get()).toBeNull()
+  })
+})
+
+function history(after: number, count: number) {
+  const items = Array.from({ length: count }, (_, i) => ball(after + i + 1))
+  return { data: { data: { items, pagination: { nextAfterSequence: after + count, hasMore: true } } } }
+}
+
+describe('room recovery', () => {
+  it('waits for a missing companion ball then recovers an isolated score', async () => {
+    vi.useFakeTimers()
+    const { result } = await live()
+    get.mockResolvedValueOnce(summary(id, 1)).mockResolvedValueOnce(history(0, 1))
+    act(() => fake.fire('match:score:update', score))
+    expect(result.current.match?.lastContiguousSequence).toBe(0)
+    expect(get).toHaveBeenCalledTimes(1)
+    await act(() => vi.advanceTimersByTimeAsync(350))
+    expect(result.current.match?.lastContiguousSequence).toBe(1)
+    expect(result.current.syncStatus).toBe('recovered')
+  })
+
+  it('does not publish a partial buffered commit as synchronized', async () => {
+    vi.useFakeTimers()
+    const { result } = await live()
+    get.mockImplementationOnce(async () => {
+      fake.fire('match:ball', ball(1))
+      return summary()
+    }).mockResolvedValueOnce(summary(id, 1)).mockResolvedValueOnce(history(0, 1))
+    await act(async () => { drop(); connect() })
+    expect(result.current.syncStatus).toBe('synchronizing')
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    expect(result.current.match?.scoreSequence).toBe(1)
+    expect(result.current.syncStatus).toBe('recovered')
+  })
+
+  it('retries a transient REST failure without rejoining', async () => {
+    vi.useFakeTimers()
+    const { result } = await live()
+    get.mockRejectedValueOnce(new Error('timeout'))
+    await act(async () => { drop(); connect() })
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    expect(fake.emitWithAck).toHaveBeenCalledTimes(2)
+    expect(result.current.syncStatus).toBe('recovered')
+  })
+
+  it('pages from the last contiguous ball and drains buffered traffic once', async () => {
+    get.mockResolvedValueOnce(summary(id, 37))
+    const { result } = await live()
+    get.mockResolvedValueOnce(summary(id, 90)).mockResolvedValueOnce(history(37, 50))
+      .mockImplementationOnce(async () => {
+        fake.fire('match:ball', ball(90))
+        fake.fire('match:ball', ball(91))
+        fake.fire('match:ball', ball(91))
+        fake.fire('match:score:update', { ...score, ...ball(91), score: { runs: 121, wickets: 4 } })
+        return history(87, 3)
+      })
+    act(() => drop())
+    expect(result.current.match?.currentScore?.runs).toBe(37)
+    await act(async () => { connect(); result.current.refresh() })
+    expect(get.mock.calls.slice(2).map(call => call[1]?.params)).toEqual([
+      { afterSequence: 37, limit: 50 }, { afterSequence: 87, limit: 3 },
+    ])
+    expect(result.current.syncStatus).toBe('recovered')
+    expect(result.current.match).toMatchObject({ lastContiguousSequence: 91, lastEventId: 'e91',
+      scoreSequence: 91, currentScore: { runs: 121 } })
+    expect(result.current.match?.history.map(row => row.sequenceNumber)).toEqual(
+      Array.from({ length: 55 }, (_, i) => i + 37))
+    expect(result.current.latestCommentary).toBe('Boundary 91')
+  })
+
+  it('heals a score-only gap without a second room join or score addition', async () => {
+    const { result } = await live()
+    get.mockResolvedValueOnce(summary(id, 3)).mockResolvedValueOnce(history(0, 3))
+    await act(async () => fake.fire('match:score:update', { ...score, ...ball(3) }))
+    expect(fake.emitWithAck).toHaveBeenCalledTimes(1)
+    expect(result.current.match).toMatchObject({ lastContiguousSequence: 3, currentScore: { runs: 3 } })
+    expect(result.current.needsResync).toBe(false)
+  })
+
+  it('cancels obsolete history across repeated drops and a match switch', async () => {
+    const { result, rerender } = await live()
+    for (let i = 0; i < 2; i++) {
+      get.mockResolvedValueOnce(summary(id, 2)).mockImplementationOnce(() => new Promise(() => {}))
+      await act(async () => { drop(); connect() })
+      expect(result.current.syncStatus).toBe('synchronizing')
+      const signal = get.mock.calls.at(-1)?.[1]?.signal
+      if (!i) act(() => drop())
+      else {
+        get.mockResolvedValueOnce(summary(other))
+        await act(async () => rerender(other))
+      }
+      expect(signal?.aborted).toBe(true)
+    }
+    expect(result.current.match?.matchId).toBe(other)
+    expect(fake.handlers.get('match:ball')?.size).toBe(1)
+    expect(fake.emitWithAck).toHaveBeenCalledTimes(4)
+  })
+
+  it.each(['paused', 'innings_break', 'live', 'completed', 'cancelled'])('recovers %s and scorecard at the same sequence', async status => {
+    const { result } = renderHook(() => useLiveMatch(id, true), { wrapper })
+    await act(async () => {})
+    const response = summary()
+    Object.assign(response.data.data.summary, { status, matchVersion: 5, currentInnings: status === 'live' ? 2 : null,
+      result: { summary: status === 'completed' ? 'Tie' : '' } })
+    const scorecard = { matchId: id, status, matchVersion: 5, lastEventSequence: 0, innings: [] }
+    get.mockResolvedValueOnce(response).mockResolvedValueOnce({ data: { data: { scorecard } } })
+    await act(async () => { drop(); connect() })
+    expect(result.current.match).toMatchObject({ status, matchVersion: 5, recoveredScorecard: scorecard,
+      currentInnings: status === 'live' ? 2 : null, result: { summary: status === 'completed' ? 'Tie' : '' } })
+    expect(get.mock.calls.at(-1)?.[0]).toContain('/scorecard')
+  })
+
+  it('rejects stale same-sequence versions, bounds retries and allows manual refresh', async () => {
+    vi.useFakeTimers()
+    const { result } = await live()
+    act(() => fake.fire('match:status:update', { matchId: id, status: 'paused', matchVersion: 2, sequenceNumber: null }))
+    await act(async () => { drop(); connect() })
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(result.current.match?.status).toBe('paused')
+    expect(result.current.syncStatus).toBe('failed')
+    expect(get).toHaveBeenCalledTimes(4)
+    const response = summary()
+    response.data.data.summary.matchVersion = 3
+    get.mockResolvedValueOnce(response)
+    await act(async () => result.current.refresh())
+    expect(result.current.syncStatus).toBe('recovered')
+    expect(fake.emitWithAck).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the snapshot and the verified cursor when history is unavailable', async () => {
+    vi.useFakeTimers()
+    const { result } = await live()
+    for (let i = 0; i < 3; i++) get.mockResolvedValueOnce(summary(id, 4)).mockResolvedValueOnce(history(1, 3))
+    await act(async () => { drop(); connect() })
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(result.current.error).toContain('history')
+    expect(result.current.match).toMatchObject({ scoreSequence: 4, lastContiguousSequence: 0, historyIncomplete: true })
+    get.mockResolvedValueOnce(summary(id, 4)).mockResolvedValueOnce(history(0, 4))
+    await act(async () => result.current.refresh())
+    expect(result.current.match?.history).toHaveLength(4)
+    expect(result.current.match?.lastContiguousSequence).toBe(4)
+  })
+
+  it('resnapshots after overflow and bounds retained deliveries', async () => {
+    vi.useFakeTimers()
+    const { result } = await live()
+    get.mockImplementationOnce(async () => {
+      for (let i = 1; i <= 300; i++) fake.fire('match:ball', ball(i))
+      return summary()
+    }).mockResolvedValueOnce(summary(id, 300))
+    for (let i = 0; i < 300; i += 50) get.mockResolvedValueOnce(history(i, 50))
+    await act(async () => { drop(); connect() })
+    await act(() => vi.advanceTimersByTimeAsync(600))
+    expect(result.current.match?.history).toHaveLength(256)
+    expect(result.current.match?.lastContiguousSequence).toBe(300)
+    expect(result.current.syncStatus).toBe('recovered')
   })
 })

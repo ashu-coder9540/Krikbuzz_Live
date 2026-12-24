@@ -4,12 +4,12 @@ import { useLiveMatch } from '../hooks/useLiveMatch'
 
 export default function LiveMatchTestPage() {
   const [id, setId] = useState('')
-  const { match, subscriptionStatus, isLoading, error, latestCommentary, needsResync } = useLiveMatch(id)
+  const { match, subscriptionStatus, isLoading, error, latestCommentary, syncStatus, refresh } = useLiveMatch(id)
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-5 py-12">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Live match test</h1>
-        <ConnectionStatus />
+        <ConnectionStatus sync={syncStatus} />
       </header>
       <form onSubmit={event => {
         event.preventDefault()
@@ -26,8 +26,9 @@ export default function LiveMatchTestPage() {
       <p role="status" className="break-all text-sm text-slate-300">
         Subscription: {subscriptionStatus} {id} {isLoading && ' · Loading…'}
       </p>
-      {error && <p role="alert" className="text-red-300">{error}. Leave and subscribe to retry.</p>}
-      {needsResync && <p role="alert" className="text-amber-300">Updates missing. Rejoin to refresh the score.</p>}
+      {error && <p role="alert" className="text-red-300">{error}. <button onClick={refresh}>Retry</button></p>}
+      {match && <p className="break-all text-sm text-slate-300">Contiguous through {match.lastContiguousSequence}
+        {' · '}Version {match.matchVersion} · Last event {match.lastEventId ?? '—'}</p>}
       {match && (
         <section className="space-y-6 rounded-2xl border border-white/10 bg-navy-900 p-6">
           <div className="flex flex-wrap justify-between gap-2">

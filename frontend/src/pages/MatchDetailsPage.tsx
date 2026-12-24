@@ -12,24 +12,29 @@ import { MatchTabs } from '../components/matches/MatchTabs'
 
 function Details({ id }: { id: string }) {
   const { data: item, error, retry, reload } = useMatchDetails(id)
-  const feed = useLiveMatch(item ? id : null)
+  const feed = useLiveMatch(item ? id : null, true)
   const connection = useSocket()
   // A status broadcast does not contain the new innings or the previous
-  // innings totals. Refresh the roster and innings only at phase boundaries.
+  // innings totals. Refresh at phase boundaries and after recovery.
   const phase = feed.match?.status
+  const revision = feed.match?.recoveryRevision ?? 0
+  const lastRevision = useRef(0)
   const previous = useRef<MatchStatus | undefined>(undefined)
   useEffect(() => {
     if (!phase) return
     const from = previous.current ?? item?.status
     previous.current = phase
-    if (from !== phase && (from === 'scheduled' || from === 'innings_break' ||
-        phase === 'innings_break' || phase === 'completed')) reload()
-  }, [phase, item?.status, reload])
+    const recovered = revision !== lastRevision.current
+    lastRevision.current = revision
+    if (recovered || (from !== phase && (from === 'scheduled' || from === 'innings_break' ||
+        phase === 'innings_break' || phase === 'completed'))) reload()
+  }, [phase, revision, item?.status, reload])
   if (!item) return error ? <ErrorState message={error} retry={retry} /> : <Skeleton detail />
   const game = present(item, feed.match)
   const winner = game.teams.find(t => t._id === item.toss?.tossWinner)
   const stale = active(game.status) && (connection.status !== 'connected' || feed.subscriptionStatus !== 'subscribed')
   return <>
+    <SimulationBar sync={feed.syncStatus} />
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <MatchStatusBadge status={game.status} /><span className="caption">{item.format}</span>
@@ -38,9 +43,11 @@ function Details({ id }: { id: string }) {
       <p className="text-sm text-slate-300">{item.venue} · {matchTime(item.scheduledAt)}</p>
     </div>
     {error && <ErrorState message={error} retry={retry} />}
-    {(stale || feed.needsResync || feed.error) && (!feed.isLoading || connection.status === 'error') &&
-      <ErrorState message={(feed.error || 'Live updates interrupted') + '. Showing last known score.'}
-        retry={() => { retry(); feed.refresh() }} />}
+    {feed.syncStatus === 'synchronizing' ?
+      <p className="text-sm text-amber-300">Showing last known score.</p> :
+      (stale || feed.needsResync || feed.error) && (!feed.isLoading || connection.status === 'error') &&
+      <ErrorState message={(feed.error || 'Connection lost') + '. Showing last known score.'}
+        retry={feed.error ? feed.refresh : undefined} />}
     <MatchTabs item={item} game={game}>
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <LiveScoreboard item={item} game={game} />
@@ -62,7 +69,6 @@ function Details({ id }: { id: string }) {
 export default function MatchDetailsPage() {
   const id = useParams().matchId?.toLowerCase() ?? ''
   return <main className="match-shell">
-    <SimulationBar />
     <Link to="/matches" className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-300 hover:text-white">
       <ArrowLeft size={16} /> All matches
     </Link>

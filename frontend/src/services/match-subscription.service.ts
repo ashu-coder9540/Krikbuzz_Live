@@ -1,21 +1,26 @@
 import type { Broadcasts, LiveSocket, MatchEvent } from '../types/socket.types'
-import { applyEvent, snapshot, type LiveMatch } from '../utils/liveMatchReducer'
-import { fetchSummary } from './match.service'
+import { applyEvent, type LiveMatch } from '../utils/liveMatchReducer'
+import { reconcile } from './match-recovery.service'
 
+export type SyncStatus = 'idle' | 'synchronizing' | 'recovered' | 'failed'
 interface View {
+  syncStatus: SyncStatus
   match: LiveMatch | null
   subscriptionStatus: 'idle' | 'waiting' | 'joining' | 'subscribed' | 'error'
   isLoading: boolean
   error: string | null
 }
-const empty: View = { match: null, subscriptionStatus: 'idle', isLoading: false, error: null }
+const empty: View = { syncStatus: 'idle', match: null, subscriptionStatus: 'idle', isLoading: false, error: null }
 
 function createRoom(socket: LiveSocket, matchId: string) {
   const listeners = new Set<() => void>()
   let view: View = { ...empty, subscriptionStatus: 'waiting', isLoading: true }
   let request: AbortController | undefined
   let buffer: MatchEvent[] | null = null
-  let overflow = false
+  const details = new Set<() => void>()
+  let joined = false
+  let timer: number | undefined
+  let droppedVersion = -1
 
   function update(change: Partial<View>) {
     view = { ...view, ...change }
@@ -26,64 +31,101 @@ function createRoom(socket: LiveSocket, matchId: string) {
     if (event.payload.matchId !== matchId) return
     if (buffer) {
       if (buffer.length >= 128) {
-        buffer.shift()
-        overflow = true
+        droppedVersion = Math.max(droppedVersion, buffer.shift()!.payload.matchVersion)
       }
       buffer.push(event)
     } else if (view.match && view.subscriptionStatus === 'subscribed') {
       const match = applyEvent(view.match, event)
-      if (match !== view.match) update({ match })
+      if (match === view.match) return
+      update({ match })
+      if (match.needsResync) join()
+      else checkPair(match)
     }
   }
 
-  function disconnected() {
-    request?.abort()
-    buffer = null
-    update({ subscriptionStatus: 'waiting', isLoading: false })
+  // Ball and score notifications travel separately. Give peers time to arrive.
+  function checkPair(match: LiveMatch) {
+    if (match.scoreSequence === match.lastEventSequence && match.lastContiguousSequence === match.lastEventSequence) {
+      window.clearTimeout(timer)
+      timer = undefined
+    } else if (timer === undefined) {
+      timer = window.setTimeout(join, 350)
+    }
   }
 
-  async function join() {
+  function cancel() {
     request?.abort()
+    request = undefined
+    buffer = null
+    window.clearTimeout(timer)
+    timer = undefined
+  }
+
+  function disconnected() {
+    cancel()
+    joined = false
+    update({ subscriptionStatus: 'waiting', syncStatus: 'idle', isLoading: false, error: null })
+  }
+
+  function join() {
+    if (request || !socket.connected) return
+    cancel()
     request = new AbortController()
     const { signal } = request
+    const previous = view.match
     buffer = []
-    overflow = false
-    update({ subscriptionStatus: 'joining', isLoading: true, error: null })
+    droppedVersion = -1
+    update({ subscriptionStatus: joined ? 'subscribed' : 'joining', isLoading: true,
+      syncStatus: previous ? 'synchronizing' : 'idle', error: null })
+    void attempt(signal, previous, 0)
+  }
+
+  async function attempt(signal: AbortSignal, previous: LiveMatch | null, retry: number) {
     let message = 'Room subscription timed out'
+    let rejected = false
+    let candidate: LiveMatch | undefined
     try {
-      const ack = await socket.timeout(5000).emitWithAck('match:join', { matchId })
-      if (signal.aborted) return
-      if (!ack.success || ack.data.matchId !== matchId) {
-        message = ack.success ? 'Unexpected room acknowledgement' : ack.error.message
+      if (!joined) {
+        const ack = await socket.timeout(5000).emitWithAck('match:join', { matchId })
+        if (signal.aborted) return
+        if (!ack.success || ack.data.matchId !== matchId) {
+          rejected = true
+          message = ack.success ? 'Unexpected room acknowledgement' : ack.error.message
+          throw new Error(message)
+        }
+        joined = true
+        update({ subscriptionStatus: 'subscribed' })
+      }
+      message = 'Unable to load match summary'
+      let match = await reconcile(matchId, previous, details.size > 0, signal)
+      if (signal.aborted || !buffer) return
+      if (droppedVersion > match.matchVersion) throw new Error('Buffer overflow')
+      const baseline = match.matchVersion
+      buffer.sort((a, b) => a.payload.matchVersion - b.payload.matchVersion)
+      for (const event of buffer) {
+        if (event.payload.matchVersion > baseline) match = applyEvent(match, event)
+      }
+      if (match.historyIncomplete) {
+        candidate = match
+        message = 'Some delivery history is unavailable'
         throw new Error(message)
       }
-      update({ subscriptionStatus: 'subscribed' })
-      message = 'Unable to load match summary'
-      const summary = await fetchSummary(matchId, signal)
-      if (signal.aborted) return
-      let match = snapshot(summary, view.match)
-      for (const event of buffer) {
-        // REST already includes the score and deliveries up to its sequence.
-        // Status changes without a ball must still be reconciled.
-        if (event.payload.sequenceNumber === summary.lastEventSequence &&
-            (event.type === 'match:score:update' || event.type === 'match:ball')) {
-          const version = event.payload.matchVersion
-          if (version > (match.matchVersion ?? -1)) {
-            match = { ...match, matchVersion: version, seen: [event.type] }
-          } else if (version === match.matchVersion && !match.seen.includes(event.type)) {
-            match = { ...match, seen: [...match.seen, event.type] }
-          }
-          continue
-        }
-        match = applyEvent(match, event)
+      if (match.needsResync || match.lastContiguousSequence !== match.lastEventSequence ||
+          match.scoreSequence !== match.lastEventSequence ||
+          (match.recoveredScorecard?.matchVersion ?? 0) > match.matchVersion) {
+        throw new Error('Another gap during recovery')
       }
-      if (overflow) match = { ...match, needsResync: true }
-      buffer = null
-      update({ match, isLoading: false })
+      cancel()
+      update({ match, isLoading: false, syncStatus: previous ? 'recovered' : 'idle' })
     } catch {
       if (signal.aborted) return
-      buffer = null
-      update({ subscriptionStatus: 'error', isLoading: false, error: message })
+      if (!rejected && retry < 2 && (previous || droppedVersion >= 0 || buffer?.length)) {
+        timer = window.setTimeout(() => void attempt(signal, previous, retry + 1), 500 * 2 ** retry)
+        return
+      }
+      cancel()
+      update({ match: candidate ?? previous, subscriptionStatus: 'error', syncStatus: 'failed',
+        isLoading: false, error: previous && !candidate && !rejected ? 'Unable to synchronize' : message })
     }
   }
 
@@ -102,14 +144,14 @@ function createRoom(socket: LiveSocket, matchId: string) {
   if (socket.connected) void join()
 
   return {
-    listeners,
+    listeners, details,
     read: () => view,
     refresh: () => {
-      if (!socket.active) socket.connect()
+      if (!socket.connected) socket.connect()
       else if (socket.connected && !view.isLoading) void join()
     },
     close() {
-      request?.abort()
+      cancel()
       events.forEach(name => socket.off(name, handlers[name]))
       socket.off('connect', join).off('disconnect', disconnected)
       if (socket.connected) socket.timeout(5000).emit('match:leave', { matchId }, () => {})
@@ -121,13 +163,15 @@ const rooms = new Map<string, ReturnType<typeof createRoom>>()
 export const readRoom = (id: string) => rooms.get(id)?.read() ?? empty
 export const refreshRoom = (id: string) => rooms.get(id)?.refresh()
 
-export function subscribe(socket: LiveSocket, id: string, notify: () => void) {
+export function subscribe(socket: LiveSocket, id: string, notify: () => void, withCard: boolean) {
   if (!id) return () => {}
   const room = rooms.get(id) ?? createRoom(socket, id)
   rooms.set(id, room)
   room.listeners.add(notify)
+  if (withCard) room.details.add(notify)
   return () => {
     room.listeners.delete(notify)
+    room.details.delete(notify)
     // StrictMode can immediately reacquire the same subscription.
     queueMicrotask(() => {
       if (!room.listeners.size && rooms.get(id) === room) {

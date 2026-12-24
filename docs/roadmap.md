@@ -245,8 +245,8 @@ Estimated Time: 7-8 Hours
 - [x] Broadcast match state.
 - [x] Broadcast persisted ball events.
 - [x] Broadcast score updates.
-- [ ] Implement sequence-based event recovery.
-- [ ] Handle socket disconnections.
+- [x] Implement sequence-based event recovery.
+- [x] Handle socket disconnections.
 - [ ] Validate socket payloads.
 
 ## Session 2 - Frontend Dashboard
@@ -269,7 +269,7 @@ Estimated Time: 7-8 Hours
 - [x] Subscribe to live match events.
 - [x] Update scores without refreshing.
 - [x] Implement automatic reconnection and room resubscription.
-- [ ] Recover missed events.
+- [x] Recover missed events.
 - [x] Prevent duplicate event application.
 - [x] Clean up socket listeners.
 - [x] Display connection status.
@@ -280,16 +280,17 @@ Step 5 adds the public simulated match dashboard, filters, paginated cards
 and scoreboard at `/matches/:matchId`. Step 6 adds keyboard-accessible Live,
 Scorecard, Commentary, Statistics and Match Info tabs. These share the
 match subscription. Scorecards and statistics use controlled REST refreshes.
-Step 7 historical replay remains pending.
-Rejoining refreshes the summary and latest six deliveries.
+Step 7 recovers active rooms from the last contiguous delivery, reconciles
+versioned snapshots and merges paginated history with buffered live traffic.
+The viewer marks stale scores and offers Retry when recovery fails.
 
 ## Testing
 
 - [ ] Open multiple browser tabs.
 - [ ] Verify consistent live scores.
 - [ ] Test separate match rooms.
-- [ ] Disconnect and reconnect a client.
-- [ ] Verify missed-event recovery.
+- [x] Disconnect and reconnect a client.
+- [x] Verify missed-event recovery.
 - [x] Verify duplicate event prevention in hook tests.
 - [x] Test frontend production build.
 

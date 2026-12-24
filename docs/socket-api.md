@@ -99,7 +99,7 @@ Contains the final result for a completed match.
   delivery interpretation.
 - A match-specific in-memory queue serializes publishes for the same match.
 - Socket delivery is at-most-once per active connection, not exactly-once.
-- Replay and missed-event recovery do not claim to exist at this stage.
+- Recovery uses persisted REST history. Socket.IO broadcasts can be missed or repeated.
 - MongoDB is the source of truth. REST APIs remain the recovery mechanism.
 - Broadcasting failure is logged and does not roll back the committed state.
 
@@ -120,11 +120,12 @@ import { useLiveMatch } from './hooks/useLiveMatch'
 
 function MatchReadout({ id }: { id: string }) {
   const { status } = useSocket()
-  const { match, subscriptionStatus, needsResync, error } = useLiveMatch(id)
+  const { match, subscriptionStatus, syncStatus, error, refresh } = useLiveMatch(id)
   return (
     <p>
       {status} · {subscriptionStatus} · {match?.currentScore?.runs ?? '—'}
-      {needsResync && ' · Refresh required'} {error}
+      {syncStatus === 'synchronizing' && ' · Recovering missed updates...'}
+      {error && <button onClick={refresh}>{error}. Retry</button>}
     </p>
   )
 }
@@ -140,18 +141,50 @@ obsolete requests and ignores late acknowledgements.
 1. Register listeners before joining. Wait up to five seconds for the join acknowledgement.
 2. Read `data.summary` from `GET /api/matches/:id/summary`. Buffer up to 128 notifications during initialization.
 3. Reconcile by delivery sequence, event type and match version. REST supplies
-   `lastEventSequence` but no version, so version is unknown until observed
-   on the socket. A status change can have a null sequence.
+   `lastEventSequence` and `matchVersion`. A status change can have a null sequence.
 4. Use server score snapshots for totals. Ball events update commentary
    and the six most recent deliveries. Wicket, over, innings and completion
    events can share a sequence with a score update.
 
-On transport reconnection the client joins again and refreshes the summary.
-A sequence gap, older snapshot or buffer overflow can set `needsResync`.
-Leave and subscribe again for a fresh snapshot. The six-delivery window
-cannot reconstruct a longer outage. Full replay is deferred to Step 7.
-Without a REST version, relative ordering of same-sequence lifecycle
-changes and a concurrent summary cannot always be established.
+## Reconnection and missed deliveries (Day 3 Step 7)
+
+Socket.IO makes up to eight reconnect attempts with jitter and backoff
+from one to ten seconds. Disconnect cancels pending work and keeps the
+last view. Each active room rejoins once per connection. A gap on an
+already joined room starts recovery directly. The room manager shares
+one recovery across consumers, including React StrictMode mounts.
+
+1. Start buffering before the join acknowledgement. Keep 128 notifications
+   and remember the highest evicted version. Reject snapshots that do not
+   cover evictions or that regress either version or sequence.
+2. The first summary establishes a baseline. After that, only a contiguous
+   ball advances the delivery cursor. A higher score sequence alone cannot
+   fill a hole. Allow 350 ms for a missing ball or score counterpart.
+3. Read `GET /api/matches/:id/events?afterSequence=37&limit=5` when the
+   verified cursor is 37 and the summary ends at 42. Check match, event ID,
+   sequence and cursor progress. Stop at the summary boundary with at most
+   12 pages of 50 per attempt. Retain 256 deliveries, six recent chips and
+   a 20-row commentary window. Older pages remain available via REST.
+4. Match details use `useLiveMatch(id, true)` to refresh the scorecard.
+   Reject stale reports, refresh innings metadata and merge buffered
+   commits newer than the snapshot in version order. Deduplicate by event
+   type within a commit. Totals and results always come from server state.
+5. Retry transient recovery failures twice after 500 and 1000 ms. A failed
+   join acknowledgement surfaces immediately. If history is unavailable,
+   show the snapshot with a warning and keep the verified cursor for Retry.
+   `syncStatus` distinguishes synchronizing, recovered and failed rooms from
+   transport health. `refresh()` retries without opening a second socket.
+
+Recovery is best effort. There is no exactly-once guarantee, durable client
+cursor or replay of intermediate lifecycle notifications. A silent final
+miss may only be discovered on reconnect or refresh. Long outages beyond
+the page budget can leave history incomplete.
+
+Run `npm test -- src/hooks/useLiveMatch.test.tsx` in `frontend` for gap,
+overflow, cancellation, lifecycle and retry fixtures. In a running match,
+go offline for more than six balls and pause the simulation from another
+client. Reconnect, verify the paused score and ordered unique commentary,
+then resume and repeat. The development viewer shows cursor, ID and version.
 
 ## Match dashboard (Day 3 Step 5)
 
@@ -189,8 +222,8 @@ playing XIs and match metadata. No extra room or socket is opened.
   during refresh and combines sequence, observed version and match status
   into a refresh key. Multiple events for the same commit share one update.
   Only one request runs at a time with one pending refresh. Responses from
-  superseded requests are ignored. The scorecard has no server version or
-  sequence, so exact snapshot ordering cannot be verified from its DTO alone.
+  superseded requests are ignored. Both reports check the requested
+  version and delivery sequence. A matching recovered scorecard is reused.
 * `CommentaryFeed` uses `useCommentary` and the existing `match:ball` data.
   The REST endpoint returns ascending sequences after an exclusive cursor.
   The client requests windows of up to 20 deliveries. For a second innings,
