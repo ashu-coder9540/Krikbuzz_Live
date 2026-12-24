@@ -1,0 +1,152 @@
+{
+  "info": {
+    "name": "Krikbuzz Live",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "adminToken", "value": "" },
+    { "key": "userToken", "value": "" },
+    { "key": "teamAId", "value": "" },
+    { "key": "teamBId", "value": "" },
+    { "key": "matchId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Fan\",\n  \"email\": \"fan@example.com\",\n  \"password\": \"ChangeMe123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"fan@example.com\",\n  \"password\": \"ChangeMe123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get me",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Teams",
+      "item": [
+        {
+          "name": "List teams",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/teams?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Get team",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/teams/{{teamAId}}"
+          }
+        },
+        {
+          "name": "List team players",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/teams/{{teamAId}}/players?page=1&limit=20"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Matches",
+      "item": [
+        {
+          "name": "List matches",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/matches?page=1&limit=20&sort=-scheduledAt"
+          }
+        },
+        {
+          "name": "Get match",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/matches/{{matchId}}"
+          }
+        },
+        {
+          "name": "Create match",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/matches",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"India vs Australia\",\n  \"teamAId\": \"{{teamAId}}\",\n  \"teamBId\": \"{{teamBId}}\",\n  \"teamAPlayingXI\": [],\n  \"teamBPlayingXI\": [],\n  \"format\": \"T20\",\n  \"venue\": \"Test Stadium\",\n  \"scheduledAt\": \"2026-12-23T14:00:00.000Z\",\n  \"simulationEnabled\": true,\n  \"toss\": {\n    \"tossWinnerId\": \"{{teamAId}}\",\n    \"tossDecision\": \"bat\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Start match",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/matches/{{matchId}}/start"
+          }
+        },
+        {
+          "name": "Pause match",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/matches/{{matchId}}/pause"
+          }
+        },
+        {
+          "name": "Resume match",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/matches/{{matchId}}/resume"
+          }
+        },
+        {
+          "name": "Cancel match",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/matches/{{matchId}}/cancel"
+          }
+        },
+        {
+          "name": "Get match events",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/matches/{{matchId}}/events?afterSequence=0&limit=50"
+          }
+        }
+      ]
+    }
+  ]
+}

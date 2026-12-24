@@ -254,23 +254,44 @@ export class MatchPersistenceService {
         }).session(session).exec()
         if (!latest) throw new MatchVersionConflictError()
 
+        const battingTeam =
+          latest.toss.tossWinner
+            ? latest.toss.tossDecision === 'bat'
+              ? latest.toss.tossWinner
+              : latest.toss.tossWinner.equals(latest.teamA)
+                ? latest.teamB
+                : latest.teamA
+            : latest.teamA
+        const bowlingTeam =
+          String(battingTeam) === String(latest.teamA)
+            ? latest.teamB
+            : latest.teamA
+        const battingXI =
+          String(battingTeam) === String(latest.teamA)
+            ? latest.teamAPlayingXI
+            : latest.teamBPlayingXI
+        const bowlingXI =
+          String(battingTeam) === String(latest.teamA)
+            ? latest.teamBPlayingXI
+            : latest.teamAPlayingXI
+
         const firstInnings = {
           inningsNumber: 1 as const,
-          battingTeam: latest.teamA,
-          bowlingTeam: latest.teamB,
+          battingTeam,
+          bowlingTeam,
           runs: 0,
           wickets: 0,
           legalBalls: 0,
-          striker: latest.teamAPlayingXI[0],
-          nonStriker: latest.teamAPlayingXI[1],
-          currentBowler: latest.teamBPlayingXI[0],
+          striker: battingXI[0],
+          nonStriker: battingXI[1],
+          currentBowler: bowlingXI[0],
           previousBowler: undefined,
           extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
           battingStats: [],
           bowlingStats: [],
           target: null,
           isCompleted: false,
-          battingOrder: latest.teamAPlayingXI,
+          battingOrder: battingXI,
           nextBatterIndex: 2,
           currentOverBowlerRuns: 0,
           currentOverLegalBalls: 0,
@@ -308,11 +329,34 @@ export class MatchPersistenceService {
     ).exec()
   }
 
-  async resumeMatch(matchId: string): Promise<ScoringMatchState | null> {
-    await Match.updateOne(
-      { _id: matchId, status: 'paused' },
-      { $set: { status: 'live' }, $inc: { __v: 1 } },
+  async cancelMatch(matchId: string): Promise<boolean> {
+    const match = await Match.findById(matchId).select('status').lean().exec()
+    if (!match) return false
+    if (['completed', 'cancelled'].includes(match.status)) {
+      throw new MatchVersionConflictError('Match cannot be cancelled in its current state')
+    }
+
+    const result = await Match.updateOne(
+      { _id: matchId, status: match.status },
+      { $set: { status: 'cancelled', completedAt: new Date() }, $inc: { __v: 1 } },
     ).exec()
+    return result.matchedCount === 1
+  }
+
+  async resumeMatch(matchId: string): Promise<ScoringMatchState | null> {
+    const match = await Match.findById(matchId).lean<PersistedMatch>().exec()
+    if (!match || match.status !== 'paused') return null
+    if (match.currentInnings === null && match.innings.length > 0) {
+      await Match.updateOne(
+        { _id: matchId, status: 'paused' },
+        { $set: { status: 'innings_break', currentInnings: null }, $inc: { __v: 1 } },
+      ).exec()
+    } else {
+      await Match.updateOne(
+        { _id: matchId, status: 'paused' },
+        { $set: { status: 'live' }, $inc: { __v: 1 } },
+      ).exec()
+    }
     return this.loadScoringMatch(matchId)
   }
 

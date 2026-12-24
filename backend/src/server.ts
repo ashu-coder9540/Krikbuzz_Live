@@ -4,24 +4,10 @@ import mongoose from 'mongoose'
 import app from './app.js'
 import { connectDB } from './config/db.js'
 import { env } from './config/env.js'
-import { MatchPersistenceService } from './services/match-persistence.service.js'
-import { NormalRandomGenerator } from './simulator/random-generator.js'
-import { SimulationManager } from './simulator/simulation-manager.js'
+import { simulationManager } from './simulator/simulation-runtime.js'
 
 let httpServer: Server | undefined
 let shutdownStarted = false
-const simulationManager = new SimulationManager(
-  new MatchPersistenceService(),
-  new NormalRandomGenerator(),
-  (event) => {
-    if (event.type === 'simulation.error') {
-      console.error('Match simulation error')
-    }
-  },
-  undefined,
-  env.SIMULATION_INTERVAL_MS,
-  env.INNINGS_BREAK_MS,
-)
 
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
   if (shutdownStarted) {

@@ -35,8 +35,8 @@ Verify the original challenge requirements before coding.
 
 | Day | Module | Target Progress | Status |
 |-----|--------|-----------------|--------|
-| 1 | Setup and Authentication | 15% | Pending |
-| 2 | Cricket Match Engine | 35% | Pending |
+| 1 | Setup and Authentication | 15% | Completed |
+| 2 | Cricket Match Engine | 35% | Completed |
 | 3 | Real-Time Match Centre | 55% | Pending |
 | 4 | Predictions and Chat | 75% | Pending |
 | 5 | AI Integration and UI | 90% | Pending |
@@ -164,11 +164,11 @@ Estimated Time: 7-8 Hours
 
 ## Session 3 - REST APIs
 
-- [ ] Implement match listing API.
-- [ ] Implement match details API.
-- [ ] Implement match creation API.
-- [ ] Implement simulator control APIs.
-- [ ] Implement ball history API.
+- [x] Implement match listing API.
+- [x] Implement match details API.
+- [x] Implement match creation API.
+- [x] Implement simulator control APIs.
+- [x] Implement ball history API.
 - [ ] Implement scorecard API.
 - [ ] Implement event sequence numbers.
 - [ ] Persist events before publishing.
@@ -176,8 +176,8 @@ Estimated Time: 7-8 Hours
 
 ## Testing
 
-- [ ] Test match creation.
-- [ ] Test scoring logic.
+- [x] Test match creation.
+- [x] Test scoring logic.
 - [ ] Test legal and illegal deliveries.
 - [ ] Test innings transitions.
 - [ ] Test target chasing.

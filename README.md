@@ -268,11 +268,9 @@ be verified after project initialization.
 
 ### 1. Clone the Repository
 
-Replace YOUR_USERNAME with your GitHub username.
-
 ```bash
-git clone https://github.com/YOUR_USERNAME/krikbuzz-live.git
-cd krikbuzz-live
+git clone https://github.com/ashu-coder9540/Krikbuzz_Live.git
+cd Krikbuzz_Live
 ```
 
 ### 2. Backend Setup
@@ -293,6 +291,7 @@ JWT_EXPIRES_IN=1d
 GEMINI_API_KEY=your_gemini_api_key
 CLIENT_URL=http://localhost:5173
 SIMULATION_INTERVAL_MS=3000
+INNINGS_BREAK_MS=10000
 ```
 
 Start the backend:
@@ -419,6 +418,11 @@ http://localhost:5173
 
 ## 🔌 API Documentation
 
+Implemented REST API documentation:
+
+- [Match and Team API Guide](docs/api.md)
+- [Postman Collection](docs/postman/Krikbuzz-Live.postman_collection.json)
+
 API documentation will be updated after implementation
 and verification against the original challenge contracts.
 
@@ -504,8 +508,8 @@ after implementation.
 
 | Day | Development Module | Status |
 |-----|--------------------|--------|
-| Day 1 | Project Setup and Authentication | Pending |
-| Day 2 | Cricket Match Engine and REST APIs | Pending |
+| Day 1 | Project Setup and Authentication | Completed |
+| Day 2 | Cricket Match Engine and REST APIs | Completed |
 | Day 3 | Real-Time Match Centre | Pending |
 | Day 4 | Predictions, Leaderboard and Chat | Pending |
 | Day 5 | AI Integration and UI Improvements | Pending |

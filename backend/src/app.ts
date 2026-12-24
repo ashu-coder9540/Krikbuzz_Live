@@ -7,6 +7,8 @@ import errorMiddleware from './middleware/error.middleware.js'
 import notFoundMiddleware from './middleware/notFound.middleware.js'
 import authRouter from './routes/auth.routes.js'
 import healthRouter from './routes/health.routes.js'
+import teamRouter from './routes/team.routes.js'
+import matchRouter from './routes/match.routes.js'
 
 const app = express()
 
@@ -39,6 +41,8 @@ const apiRateLimiter = rateLimit({
 app.use('/api', apiRateLimiter)
 app.use('/api', healthRouter)
 app.use('/api/auth', authRouter)
+app.use('/api/teams', teamRouter)
+app.use('/api/matches', matchRouter)
 app.use(notFoundMiddleware)
 app.use(errorMiddleware)
 

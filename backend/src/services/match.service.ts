@@ -1,0 +1,252 @@
+import { Types } from 'mongoose'
+import { AppError } from '../utils/AppError.js'
+import { Match } from '../models/match.model.js'
+import { Team } from '../models/team.model.js'
+import { Player } from '../models/player.model.js'
+import { BallEvent } from '../models/ball-event.model.js'
+import { MatchPersistenceService } from './match-persistence.service.js'
+import { simulationManager } from '../simulator/simulation-runtime.js'
+
+export interface CreateMatchInput {
+  title: string
+  teamAId: string
+  teamBId: string
+  teamAPlayingXI: string[]
+  teamBPlayingXI: string[]
+  format: 'T20'
+  venue: string
+  scheduledAt: string
+  simulationEnabled: boolean
+  toss?: {
+    tossWinnerId: string
+    tossDecision: 'bat' | 'bowl'
+  }
+}
+
+function publicMatchQuery() {
+  return Match.find()
+    .populate('teamA', 'name shortName country primaryColor logoUrl')
+    .populate('teamB', 'name shortName country primaryColor logoUrl')
+    .populate('teamAPlayingXI', 'name role jerseyNumber')
+    .populate('teamBPlayingXI', 'name role jerseyNumber')
+}
+
+export class MatchService {
+  constructor(private readonly persistence = new MatchPersistenceService()) {}
+
+  async listMatches(input: {
+    status?: string
+    teamId?: string
+    page: number
+    limit: number
+    sort: string
+  }) {
+    const filter: Record<string, unknown> = {}
+    if (input.status) filter.status = input.status
+    if (input.teamId) {
+      filter.$or = [{ teamA: input.teamId }, { teamB: input.teamId }]
+    }
+
+    const skip = (input.page - 1) * input.limit
+    const sort: Record<string, 1 | -1> = input.sort.startsWith('-')
+      ? { scheduledAt: -1 }
+      : { scheduledAt: 1 }
+    const [matches, total] = await Promise.all([
+      publicMatchQuery()
+        .where(filter)
+        .sort(sort)
+        .skip(skip)
+        .limit(input.limit)
+        .lean()
+        .exec(),
+      Match.countDocuments(filter).exec(),
+    ])
+
+    return {
+      items: matches,
+      pagination: {
+        page: input.page,
+        limit: input.limit,
+        total,
+        totalPages: Math.ceil(total / input.limit),
+      },
+    }
+  }
+
+  async getMatch(id: string) {
+    const match = await Match.findById(id)
+      .populate('teamA', 'name shortName country primaryColor logoUrl')
+      .populate('teamB', 'name shortName country primaryColor logoUrl')
+      .populate('teamAPlayingXI', 'name role jerseyNumber')
+      .populate('teamBPlayingXI', 'name role jerseyNumber')
+      .lean()
+      .exec()
+    if (!match) throw new AppError('Match not found', 404)
+    return match
+  }
+
+  async createMatch(input: CreateMatchInput, createdById: string) {
+    if (!Types.ObjectId.isValid(createdById)) {
+      throw new AppError('Invalid authenticated user', 401)
+    }
+    if (input.teamAId === input.teamBId) {
+      throw new AppError('Team A and Team B must be different', 400)
+    }
+
+    const [teamA, teamB] = await Promise.all([
+      Team.findById(input.teamAId).lean().exec(),
+      Team.findById(input.teamBId).lean().exec(),
+    ])
+    if (!teamA) throw new AppError('Team A not found', 404)
+    if (!teamB) throw new AppError('Team B not found', 404)
+
+    const [teamAPlayers, teamBPlayers] = await Promise.all([
+      Player.find({
+        _id: { $in: input.teamAPlayingXI },
+        teamId: input.teamAId,
+      })
+        .select('_id')
+        .lean()
+        .exec(),
+      Player.find({
+        _id: { $in: input.teamBPlayingXI },
+        teamId: input.teamBId,
+      })
+        .select('_id')
+        .lean()
+        .exec(),
+    ])
+
+    if (teamAPlayers.length !== 11) {
+      throw new AppError('Team A playing XI contains missing or foreign players', 400)
+    }
+    if (teamBPlayers.length !== 11) {
+      throw new AppError('Team B playing XI contains missing or foreign players', 400)
+    }
+
+    if (
+      input.toss &&
+      input.toss.tossWinnerId !== input.teamAId &&
+      input.toss.tossWinnerId !== input.teamBId
+    ) {
+      throw new AppError('Toss winner must be one of the match teams', 400)
+    }
+
+    const scheduledAt = new Date(input.scheduledAt)
+    if (Number.isNaN(scheduledAt.getTime())) {
+      throw new AppError('Scheduled date is invalid', 400)
+    }
+
+    const match = await Match.create({
+      title: input.title,
+      teamA: input.teamAId,
+      teamB: input.teamBId,
+      teamAPlayingXI: input.teamAPlayingXI,
+      teamBPlayingXI: input.teamBPlayingXI,
+      format: input.format,
+      venue: input.venue,
+      scheduledAt,
+      status: 'scheduled',
+      toss: input.toss
+        ? {
+            tossWinner: input.toss.tossWinnerId,
+            tossDecision: input.toss.tossDecision,
+          }
+        : {},
+      innings: [],
+      currentInnings: null,
+      maxOvers: 20,
+      lastEventSequence: 0,
+      result: {
+        type: null,
+        winnerTeamId: null,
+        summary: '',
+      },
+      simulationEnabled: input.simulationEnabled,
+      createdBy: createdById,
+    })
+
+    return this.getMatch(String(match._id))
+  }
+
+  async startMatch(id: string) {
+    const match = await Match.findById(id).lean().exec()
+    if (!match) throw new AppError('Match not found', 404)
+    if (match.status !== 'scheduled') {
+      throw new AppError('Only scheduled matches can be started', 409)
+    }
+
+    const started = await simulationManager.start(id)
+    if (!started) throw new AppError('Match could not be started', 409)
+    return this.getMatch(id)
+  }
+
+  async pauseMatch(id: string) {
+    const match = await Match.findById(id).lean().exec()
+    if (!match) throw new AppError('Match not found', 404)
+    if (match.status !== 'live' && match.status !== 'innings_break') {
+      throw new AppError('Only live or innings-break matches can be paused', 409)
+    }
+    await simulationManager.pause(id)
+    return this.getMatch(id)
+  }
+
+  async resumeMatch(id: string) {
+    const match = await Match.findById(id).lean().exec()
+    if (!match) throw new AppError('Match not found', 404)
+    if (match.status !== 'paused') {
+      throw new AppError('Only paused matches can be resumed', 409)
+    }
+    const resumed = await simulationManager.resume(id)
+    if (!resumed) throw new AppError('Match could not be resumed', 409)
+    return this.getMatch(id)
+  }
+
+  async cancelMatch(id: string) {
+    const match = await Match.findById(id).lean().exec()
+    if (!match) throw new AppError('Match not found', 404)
+    if (match.status === 'completed' || match.status === 'cancelled') {
+      throw new AppError('Completed or cancelled matches cannot be cancelled', 409)
+    }
+    const cancelled = await this.persistence.cancelMatch(id)
+    await simulationManager.stop(id)
+    if (!cancelled) throw new AppError('Match could not be cancelled', 409)
+    return this.getMatch(id)
+  }
+
+  async getEvents(
+    id: string,
+    input: {
+      inningsNumber?: number
+      afterSequence: number
+      limit: number
+    },
+  ) {
+    const match = await Match.exists({ _id: id }).exec()
+    if (!match) throw new AppError('Match not found', 404)
+
+    const filter: Record<string, unknown> = {
+      matchId: id,
+      sequenceNumber: { $gt: input.afterSequence },
+    }
+    if (input.inningsNumber) {
+      filter.inningsNumber = input.inningsNumber
+    }
+
+    const events = await BallEvent.find(filter)
+      .sort({ sequenceNumber: 1 })
+      .limit(input.limit)
+      .lean()
+      .exec()
+    const lastSequence = events.at(-1)?.sequenceNumber ?? input.afterSequence
+    return {
+      items: events,
+      pagination: {
+        afterSequence: input.afterSequence,
+        nextAfterSequence: lastSequence,
+        limit: input.limit,
+        hasMore: events.length === input.limit,
+      },
+    }
+  }
+}

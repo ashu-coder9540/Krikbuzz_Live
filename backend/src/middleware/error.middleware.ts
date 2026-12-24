@@ -105,7 +105,11 @@ const errorMiddleware: ErrorRequestHandler = (error, _request, response, next) =
     return
   }
 
-  console.error('Unexpected server error')
+  if (process.env.NODE_ENV !== 'production') {
+    console.error(error)
+  } else {
+    console.error('Unexpected server error')
+  }
   response.status(500).json({
     success: false,
     message: 'Internal server error',

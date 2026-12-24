@@ -79,7 +79,10 @@ export class SimulationManager {
 
   async pause(matchId: string): Promise<void> {
     const entry = this.entries.get(matchId)
-    if (!entry) return
+    if (!entry) {
+      await this.persistence.pauseMatch(matchId)
+      return
+    }
     entry.running = false
     entry.generation += 1
     this.clearEntryTimers(entry)
@@ -103,7 +106,11 @@ export class SimulationManager {
       inFlight: null,
     }
     this.entries.set(matchId, entry)
-    this.scheduleNextDelivery(entry)
+    if (resumed.status === 'innings_break') {
+      this.scheduleInningsBreak(entry)
+    } else {
+      this.scheduleNextDelivery(entry)
+    }
     return true
   }
 
