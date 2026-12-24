@@ -1,19 +1,6 @@
 import type { Summary } from '../../services/match.service'
 
-type Ball = Summary['recentDeliveries'][number]
-
-function outcome({ runs, wicket }: Ball) {
-  const { total, extras } = runs
-  if (wicket.isWicket) return ['W', 'Wicket', 'bg-red-500/20 text-red-200']
-  if (extras?.wides || extras?.noBalls) {
-    const wide = !!extras.wides
-    return [(wide ? 'Wd' : 'Nb') + (total > 1 ? total : ''), (wide ? 'Wide' : 'No ball') + ', ' + total + ' total', 'bg-amber-400/15 text-amber-200']
-  }
-  if (total === 0) return ['•', 'Dot ball', 'bg-white/5 text-slate-300']
-  const style = runs.offBat === 6 ? 'bg-violet-400/25 text-violet-200' :
-    runs.offBat === 4 ? 'bg-accent-400/20 text-accent-400' : 'bg-white/10 text-white'
-  return [String(total), total + (total === 1 ? ' run' : ' runs'), style]
-}
+import { outcome } from '../../utils/deliveries'
 
 export function RecentDeliveries({ match }: { match: Pick<Summary, 'matchId' | 'recentDeliveries'> }) {
   return <div className="flex flex-wrap items-center gap-x-5 gap-y-3">

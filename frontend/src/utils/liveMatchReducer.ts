@@ -80,9 +80,12 @@ export function applyEvent(match: LiveMatch, event: MatchEvent): LiveMatch {
         deliveryNotation: ball.deliveryNotation,
         commentary: ball.commentary,
         eventId: ball.eventId,
+        timestamp: ball.timestamp,
+        batterId: ball.batterId,
+        bowlerId: ball.bowlerId,
         inningsNumber: ball.inningsNumber,
         runs: { total: ball.totalRuns, offBat: ball.runsOffBat, extras: ball.extras },
-        wicket: { isWicket: ball.wicket.isWicket },
+        wicket: ball.wicket,
       }]
       break
     }

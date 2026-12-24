@@ -257,10 +257,10 @@ Estimated Time: 7-8 Hours
 - [x] Create match listing page.
 - [x] Create match cards.
 - [x] Create live match page.
-- [ ] Create scorecard component.
+- [x] Create batting and bowling scorecards with innings selection.
 - [x] Create recent deliveries component.
-- [ ] Create commentary feed.
-- [ ] Display batting and bowling statistics.
+- [x] Create latest-first commentary with structured filters and history pages.
+- [x] Display batting and bowling statistics.
 - [x] Display current and required run rates.
 
 ## Session 3 - Real-Time Integration
@@ -277,8 +277,10 @@ Estimated Time: 7-8 Hours
 
 Step 4 provides a public development viewer at `/dev/live-match`.
 Step 5 adds the public simulated match dashboard, filters, paginated cards
-and scoreboard at `/matches/:matchId`. Full scorecards and commentary
-remain in Step 6. Step 7 historical replay remains pending.
+and scoreboard at `/matches/:matchId`. Step 6 adds keyboard-accessible Live,
+Scorecard, Commentary, Statistics and Match Info tabs. These share the
+match subscription. Scorecards and statistics use controlled REST refreshes.
+Step 7 historical replay remains pending.
 Rejoining refreshes the summary and latest six deliveries.
 
 ## Testing

@@ -8,6 +8,7 @@ import { useSocket } from '../hooks/useSocket'
 import { active, matchTime, present } from '../utils/matchPresentation'
 import { ErrorState, MatchStatusBadge, SimulationBar, Skeleton } from '../components/matches/MatchUI'
 import { LiveScoreboard } from '../components/matches/LiveScoreboard'
+import { MatchTabs } from '../components/matches/MatchTabs'
 
 function Details({ id }: { id: string }) {
   const { data: item, error, retry, reload } = useMatchDetails(id)
@@ -40,6 +41,7 @@ function Details({ id }: { id: string }) {
     {(stale || feed.needsResync || feed.error) && (!feed.isLoading || connection.status === 'error') &&
       <ErrorState message={(feed.error || 'Live updates interrupted') + '. Showing last known score.'}
         retry={() => { retry(); feed.refresh() }} />}
+    <MatchTabs item={item} game={game}>
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <LiveScoreboard item={item} game={game} />
       <aside className="rounded-2xl border border-white/10 bg-navy-900 p-6">
@@ -53,6 +55,7 @@ function Details({ id }: { id: string }) {
         {feed.isLoading && <p role="status" className="mt-4 text-sm text-slate-400">Syncing score…</p>}
       </aside>
     </div>
+    </MatchTabs>
   </>
 }
 

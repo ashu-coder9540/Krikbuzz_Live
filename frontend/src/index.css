@@ -1,6 +1,18 @@
 @import "tailwindcss";
 
 @layer components {
+  .report { @apply min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-navy-900 tabular-nums; }
+  .report-heading { @apply flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-4 text-lg font-bold sm:p-5; }
+  .report-row { @apply flex items-center justify-between gap-4 border-b border-white/5 px-5 py-4 text-sm last:border-0; }
+  .report-choice { @apply min-h-11 rounded-xl border border-white/10 px-3 text-sm font-semibold text-slate-300 hover:border-accent-400/60 aria-pressed:border-accent-400/50 aria-pressed:bg-accent-400/10 aria-pressed:text-accent-400; }
+  .table-scroll { @apply max-w-full overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-400; }
+  .table-scroll table { @apply w-full text-right text-sm; }
+  .table-scroll th, .table-scroll td { @apply whitespace-nowrap px-2.5 py-4 sm:px-5; }
+  .table-scroll thead { @apply bg-navy-800 text-xs uppercase tracking-wider text-slate-300; }
+  .table-scroll th:first-child { @apply min-w-32 whitespace-normal text-left sm:min-w-48; }
+  .table-scroll tbody tr { @apply border-t border-white/5; }
+  .table-scroll .current { @apply bg-accent-400/5; }
+  .table-scroll .current th { @apply text-accent-400; }
   .match-shell { @apply mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-7 sm:px-6 sm:py-10; }
   .match-grid { @apply grid gap-5 md:grid-cols-2 xl:grid-cols-3; }
   .caption { @apply text-[11px] font-bold uppercase tracking-[.14em] text-slate-400; }

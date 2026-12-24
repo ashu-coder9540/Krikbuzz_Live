@@ -110,6 +110,17 @@ it('distinguishes missing matches', async () => {
   expect(await screen.findByText('Match not found')).toBeTruthy()
 })
 
+it('displays the winning team name instead of the simulator ID in match info', async () => {
+  const match = fixture('completed')
+  match.teamB._id = 'b'.repeat(24)
+  match.result = { type: 'win', winnerTeamId: match.teamB._id, summary: match.teamB._id + ' won by 3 wickets' }
+  get.mockResolvedValueOnce({ data: { data: { match } } })
+  open('/matches/' + id + '?tab=info')
+  await screen.findByText('Match information')
+  expect(screen.getAllByText('England won by 3 wickets').length).toBeGreaterThan(0)
+  expect(screen.queryByText(match.result.summary)).toBeNull()
+})
+
 it('warns about stale scores while disconnected', async () => {
   state.status = 'disconnected'
   open()

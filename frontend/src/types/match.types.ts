@@ -8,7 +8,7 @@ export interface Team {
   primaryColor?: string
 }
 
-export interface Player { _id: string; name: string }
+export interface Player { _id: string; name: string; role?: string; jerseyNumber?: number }
 
 export interface Match {
   _id: string

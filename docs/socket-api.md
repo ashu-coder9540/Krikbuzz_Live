@@ -173,6 +173,38 @@ Run `npm test` in `frontend` for dashboard and hook coverage. With a seeded
 backend, compare live cards with their scoreboards, pause a simulation,
 switch filters and temporarily disconnect the browser.
 
+## Match detail tabs (Day 3 Step 6)
+
+`MatchDetailsPage` owns the existing `useLiveMatch` subscription across
+tab changes. `MatchTabs` reads the `tab` query parameter and keeps a manual
+innings choice until the match changes. `MatchInfo` uses the populated
+playing XIs and match metadata. No extra room or socket is opened.
+
+* `ScorecardPanel` renders batting and bowling rows from
+  `GET /api/matches/:id/scorecard`. Current players, strike rates, economy,
+  overs and extras come from that response. A missing fielder is never inferred.
+* `MatchStatistics` reads `GET /api/matches/:id/statistics`. The client
+  checks the match ID and rejects statistics behind the requested sequence.
+* `useMatchReport` loads only the visible report, keeps previous figures
+  during refresh and combines sequence, observed version and match status
+  into a refresh key. Multiple events for the same commit share one update.
+  Only one request runs at a time with one pending refresh. Responses from
+  superseded requests are ignored. The scorecard has no server version or
+  sequence, so exact snapshot ordering cannot be verified from its DTO alone.
+* `CommentaryFeed` uses `useCommentary` and the existing `match:ball` data.
+  The REST endpoint returns ascending sequences after an exclusive cursor.
+  The client requests windows of up to 20 deliveries. For a second innings,
+  the first persisted delivery of that innings establishes the boundary.
+  REST names and socket delivery metadata are merged by sequence within
+  the selected match and innings. Live timestamps appear only when supplied.
+  Historical pages stay fixed as play advances. Latest reloads the current
+  window. This is user-directed browsing, not automatic missed-event replay.
+
+Run `npm test` from `frontend` for report and subscription tests. Verify
+that navigating between tabs leaves one match room active and that switching
+innings during a chase preserves first-innings figures. Test a wide or
+no-ball followed by a delivery with the same notation but a different sequence.
+
 ## Testing
 
 In `frontend`, run `npm test` for Vitest hook and page tests using jsdom,

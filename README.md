@@ -590,10 +590,37 @@ are in the URL. Times use the browser's time zone.
 combines team and playing XI metadata with live snapshots. `LiveScoreboard`,
 `TeamBadge`, `RecentDeliveries` and `MatchStatusBadge` display server data.
 The responsive grid uses one column on phones, two on tablets and three
-on wide screens. Full scorecards and commentary are deferred to Step 6.
+on wide screens.
+
+### Live scorecards and commentary (Day 3 Step 6)
+
+Open a simulated match at `/matches/:matchId`. Each section has a shareable URL.
+
+| Section | Query | What it shows |
+|---|---|---|
+| Live | Default | Current score, chase, players and recent balls |
+| Scorecard | `?tab=scorecard` | Batting, dismissals, extras, totals and bowling figures |
+| Commentary | `?tab=commentary` | Newest deliveries first, with boundary, wicket and extras filters |
+| Statistics | `?tab=statistics` | Boundaries, dot balls, partnerships, fall of wickets and over totals |
+| Match Info | `?tab=info` | Toss, schedule, result and both playing XIs |
+
+Use arrow keys, Home or End on the tabs. The innings selector follows play
+until you choose an innings. That choice stays in effect across tabs for
+the current match. On narrow screens, scroll wide tables inside their panels.
+
+The commentary filters apply to the displayed 20-ball page. Use Older
+deliveries to browse history and Latest to resume the live view. Player
+names replace simulator IDs in displayed text when available. The
+[client integration guide](docs/socket-api.md#match-detail-tabs-day-3-step-6)
+describes data refresh and ordering.
+
+### Frontend verification
 
 Check both routes at 375, 768, 1024 and 1440 CSS pixels. Verify filters,
 keyboard navigation, a running chase, pause and resume, and offline warnings.
+For Step 6, open a live scorecard, watch a delivery update the figures,
+and check both innings of a completed match. Compare the numerical columns
+with the scorecard API and browse older commentary with each filter.
 Run `npm test`, `npm run lint`, `npm run typecheck` and `npm run build`
 in `frontend`. For the backend suite, configure a separate seeded
 `MONGODB_TEST_URI` with replica set support before running `npm test`.

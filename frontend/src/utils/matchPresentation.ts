@@ -33,7 +33,12 @@ export function present(item: Match, incoming: LiveMatch | null) {
   const running = current != null && status !== 'scheduled'
   const target = live?.target ?? item.innings[1]?.target ?? innings?.target
   const chase = running && current === 2 && target != null
-  const result = live?.result.summary || item.result.summary
+  // The engine can include the winning team's ObjectId in its result text.
+  const final = live?.result.summary ? live.result : item.result
+  const winner = teams.find(team => team._id === final.winnerTeamId)
+  const result = winner && /^[a-f\d]{24}$/i.test(winner._id)
+    ? final.summary.replaceAll(winner._id, () => winner.name)
+    : final.summary
   const chaseText = chase && live?.runsRequired != null && live.remainingLegalBalls != null
     ? 'Need ' + numberText(live.runsRequired) + ' from ' + numberText(live.remainingLegalBalls) + ' balls'
     : chase ? 'Target ' + numberText(target) : ''

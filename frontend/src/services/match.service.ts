@@ -1,5 +1,6 @@
 import type { BroadcastMatchResult, MatchStatus } from '../types/socket.types'
 import { api } from './api'
+import type { Delivery, Innings, Scorecard, Statistics } from '../types/scorecard.types'
 import { filters, type Filter, type Match, type MatchPage } from '../types/match.types'
 
 export async function fetchMatches(filter: Filter, page: number, signal: AbortSignal, limit = 9) {
@@ -33,15 +34,7 @@ export interface Summary {
   currentStriker: PlayerRef | null
   nonStriker: PlayerRef | null
   currentBowler: PlayerRef | null
-  recentDeliveries: {
-    sequenceNumber: number
-    deliveryNotation: string
-    commentary: string
-    eventId?: string
-    inningsNumber: 1 | 2
-    runs: { total: number; offBat: number; extras: { wides: number; noBalls: number } }
-    wicket: { isWicket: boolean }
-  }[]
+  recentDeliveries: Delivery[]
   lastEventSequence: number
   result: {
     type: BroadcastMatchResult['type']
@@ -57,4 +50,28 @@ export async function fetchSummary(matchId: string, signal: AbortSignal) {
   const summary = response.data.data.summary
   if (summary.matchId !== matchId) throw new Error('Unexpected match snapshot')
   return summary
+}
+
+export async function fetchScorecard(id: string, signal: AbortSignal) {
+  const response = await api.get<{ data: { scorecard: Scorecard } }>(
+    '/matches/' + encodeURIComponent(id) + '/scorecard', { signal },
+  )
+  return response.data.data.scorecard
+}
+
+export async function fetchStatistics(id: string, signal: AbortSignal) {
+  const response = await api.get<{ data: { statistics: Statistics } }>(
+    '/matches/' + encodeURIComponent(id) + '/statistics', { signal },
+  )
+  return response.data.data.statistics
+}
+
+export async function fetchCommentary(
+  id: string, inningsNumber: Innings, afterSequence: number, limit: number, signal: AbortSignal,
+) {
+  const response = await api.get<{ data: { items: Delivery[] } }>(
+    '/matches/' + encodeURIComponent(id) + '/commentary',
+    { params: { inningsNumber, afterSequence, limit }, signal },
+  )
+  return response.data.data.items
 }

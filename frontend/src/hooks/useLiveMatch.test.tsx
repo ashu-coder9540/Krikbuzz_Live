@@ -10,6 +10,8 @@ import { useLiveMatch } from './useLiveMatch'
 import { useSocket } from './useSocket'
 import { useAuth } from './useAuth'
 import { tokenStorage } from '../utils/tokenStorage'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import MatchDetailsPage from '../pages/MatchDetailsPage'
 
 const fake = vi.hoisted(() => {
   class Events {
@@ -90,6 +92,31 @@ async function live() {
 }
 
 describe('live match integration', () => {
+  it('keeps one subscription and manual innings selection across tabs and deliveries', async () => {
+    const teamA = { _id: 'a', shortName: 'IND', name: 'India' }
+    const teamB = { _id: 'b', shortName: 'AUS', name: 'Australia' }
+    const item = { _id: id, teamA, teamB, title: 'Test match', status: 'live', teamAPlayingXI: [], teamBPlayingXI: [],
+      lastEventSequence: 0, __v: 0, currentInnings: 1, result: { summary: '' },
+      innings: [{ inningsNumber: 1, battingTeam: 'a', bowlingTeam: 'b', legalBalls: 0, runs: 0, wickets: 0 }] }
+    get.mockResolvedValueOnce({ data: { data: { match: item } } })
+    render(<MemoryRouter initialEntries={['/matches/' + id]}>
+      <Routes><Route path="/matches/:matchId" element={<MatchDetailsPage />} /></Routes>
+    </MemoryRouter>, { wrapper })
+    await act(async () => {})
+    const tab = (name: string) => screen.getByRole('tab', { name })
+    fireEvent.keyDown(tab('Live'), { key: 'ArrowRight' })
+    expect(tab('Scorecard').getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByText('Australia · 2nd innings'))
+    act(() => fake.fire('match:score:update', score))
+    expect(screen.getByText('This innings has not started yet.')).toBeTruthy()
+    fireEvent.click(tab('Match Info'))
+    expect(screen.getAllByText('Playing XI')).toHaveLength(2)
+    fireEvent.click(tab('Commentary'))
+    expect(screen.getByText('Australia · 2nd innings').getAttribute('aria-pressed')).toBe('true')
+    expect(fake.emitWithAck).toHaveBeenCalledTimes(1)
+    expect(fake.handlers.get('match:ball')?.size).toBe(1)
+  })
+
   it('initializes once with automatic connection disabled', () => {
     expect(initializations).toEqual([[expect.any(String),
       expect.objectContaining({ autoConnect: false, reconnection: true })]])
