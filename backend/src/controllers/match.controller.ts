@@ -28,7 +28,8 @@ export const getMatch: RequestHandler = async (request, response) => {
   response.status(200).json({
     success: true,
     message: 'Match retrieved successfully',
-    data: { match },
+    data: { match: response.locals.demo ? { ...match, id: 'demo', publicId: 'demo',
+      streamSequence: (match.demoOffset ?? 0) + match.lastEventSequence } : match },
   })
 }
 

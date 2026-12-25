@@ -8,7 +8,11 @@ import { PredictionOpportunity } from './models/prediction-opportunity.model.js'
 import app from './app.js'
 import { connectDB } from './config/db.js'
 import { env } from './config/env.js'
-import { simulationManager } from './simulator/simulation-runtime.js'
+import { Match } from './models/match.model.js'
+import { BallEvent } from './models/ball-event.model.js'
+import { Team } from './models/team.model.js'
+import { Player } from './models/player.model.js'
+import { demoScheduler, simulationManager } from './simulator/simulation-runtime.js'
 import {
   closeSocketServer,
   initializeSocketServer,
@@ -27,7 +31,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
 
   let shutdownFailed = false
   try {
-    await simulationManager.stopAll()
+    await Promise.all([demoScheduler.stop(), simulationManager.stopAll()])
   } catch {
     console.error('Simulation scheduler failed to stop cleanly')
     shutdownFailed = true
@@ -92,10 +96,11 @@ async function startServer(): Promise<void> {
   await connectDB()
   // Admission depends on the unique indexes even on a fresh deployment.
   try {
-    await Promise.all([Prediction.init(), PredictionOpportunity.init(), PointsLedger.init()])
+    await Promise.all([Prediction.init(), PredictionOpportunity.init(), PointsLedger.init(),
+      Match.init(), BallEvent.init(), Team.init(), Player.init()])
   } catch {
     await mongoose.disconnect()
-    throw new Error('Could not initialize prediction indexes')
+    throw new Error('Could not initialize application indexes')
   }
 
   if (shutdownStarted) {
@@ -103,6 +108,13 @@ async function startServer(): Promise<void> {
     return
   }
 
+  try {
+    await demoScheduler.start()
+  } catch (error) {
+    await mongoose.disconnect()
+    throw error
+  }
+  if (shutdownStarted) return
   httpServer = createServer(app)
   initializeSocketServer(httpServer)
   settlementWorker.start()

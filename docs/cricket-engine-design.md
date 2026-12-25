@@ -891,9 +891,66 @@ One scheduler is maintained per match in an in-memory Map. Repeated
 starts are idempotent and stale callbacks are guarded by a generation
 counter. In-flight work is awaited before pause or stop finalization.
 
-The process only recovers Match documents that have
+The ordinary scheduler excludes demo cycles and only recovers Match documents that have
 `simulationEnabled: true` and status `live` or `innings_break`. Paused,
 completed, and cancelled matches are not restarted.
+
+### Always-live demo
+
+The highest indexed `Match.demoCycle` is the durable pointer for `demo`.
+A unique partial index allows one Match per cycle. The system can create
+that match without a user. Ordinary creation still requires an authenticated
+admin and the request schema excludes internal demo fields. Startup creates
+missing squad members without updating existing records. No score or player
+statistics are copied into the next match.
+
+The scheduler resumes scheduled, live and innings-break states. A completed
+match supplies only team references, playing XIs and the next immutable offset.
+The new offset equals the preceding offset plus the completed delivery count.
+A restart during rollover can therefore finish starting a scheduled cycle.
+The normal recovery query excludes all demo cycles.
+
+The score transaction commits the local sequence and BallEvent together.
+Each delivery, including a wide or no-ball, has `streamId = demo` and
+`streamSequence = demoOffset + sequenceNumber`. A unique partial stream
+index complements the unique local match/sequence index. The public stream
+cursor can be derived from the latest match without a separate counter write.
+After commit, the existing broadcaster sends the ball to both rooms using
+Socket.IO room union. The settlement worker continues using internal match IDs.
+
+Each tick schedules its successor after completion, subtracting processing
+time from the target period. Innings transitions and creating the next cycle
+run immediately within that work. Shutdown cancels pending timers and drains
+in-flight work. The scheduler retries transient failures from persisted state.
+A mismatched cursor, stray event or duplicate key requires operator review.
+Do not delete or renumber deliveries. Startup fails on inconsistent demo data.
+Run one backend process per database. The scheduler does not elect a leader
+across multiple application processes.
+
+#### Local verification on 26 December 2026
+
+Follow the [isolated test setup](../README.md#isolated-test-setup). Run
+`npm test` in backend and frontend. For only the demo integration tests,
+run `npx --no-install vitest run src/simulator/demo-scheduler.test.ts` in
+backend. This suite creates a uniquely named database on the test replica set
+and removes only that database. It includes a wall-clock interval check.
+Use a dedicated local replica set with permission to create test databases.
+
+- Backend passed 220 tests and frontend passed 93, with zero failures or skips.
+  Both typechecks and production builds passed. Frontend lint and a separate
+  check of changed backend files using the frontend ESLint config passed.
+- A fresh compiled server created the demo without manual seeding. For 11
+  consecutive deliveries, 10 Socket.IO arrival gaps ranged from 2498 to
+  2518 ms (mean 2507.3 ms). Each event was checked against MongoDB.
+- A separate deterministic run at 2500 ms measured 12 post-commit gaps
+  between 2447 and 2545 ms. The innings transition took 2484 ms between
+  balls and the first ball in cycle two followed the final ball by 2502 ms.
+- Restart preserved the same match at sequence 81. New deliveries reached
+  82 and 83. No further writes occurred during a 3.2-second shutdown check.
+- Headless Chrome at 375 CSS pixels followed Watch Live into the next cycle
+  at an accelerated 550 ms interval with one socket and no page overflow.
+
+These are local observations. They do not certify production latency.
 
 ### Transaction strategy
 

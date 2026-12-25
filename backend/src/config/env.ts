@@ -31,6 +31,7 @@ const environmentSchema = z.object({
   JWT_EXPIRES_IN: z.string().trim().min(1).default('1d'),
   CLIENT_URL: z.string().trim().url().default('http://localhost:5173'),
   GEMINI_API_KEY: optionalApiKey,
+  DEMO_SIMULATION_INTERVAL_MS: z.coerce.number().int().min(500).max(2500).default(2500),
   SIMULATION_INTERVAL_MS: z.coerce.number().int().positive().default(predictionIntervalMs),
   INNINGS_BREAK_MS: z.coerce.number().int().positive().default(10_000),
   API_RATE_LIMIT_WINDOW_MS: z.coerce

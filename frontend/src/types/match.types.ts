@@ -11,6 +11,8 @@ export interface Team {
 export interface Player { _id: string; name: string; role?: string; jerseyNumber?: number }
 
 export interface Match {
+  publicId?: 'demo'
+  demoCycle?: number
   _id: string
   __v: number
   title: string

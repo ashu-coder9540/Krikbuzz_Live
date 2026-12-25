@@ -1,3 +1,4 @@
+import { latestDemo } from './demo-match.service.js'
 import { settlementWorker } from './settlement-worker.js'
 import { openWinner } from './opportunity.service.js'
 import mongoose, { Types } from 'mongoose'
@@ -56,24 +57,33 @@ export class MatchService {
     const sort: Record<string, 1 | -1> = input.sort.startsWith('-')
       ? { scheduledAt: -1 }
       : { scheduledAt: 1 }
-    const [matches, total] = await Promise.all([
-      publicMatchQuery()
+    // Pin the active cycle once, ahead of ordinary pagination. Completed
+    // cycles remain addressable by ObjectId without flooding the dashboard.
+    const current = await latestDemo().select('_id')
+    const demo = current && await publicMatchQuery().findOne({ ...filter, _id: current._id }).lean()
+    const pinned = demo ? 1 : 0
+    filter.demoCycle = { $exists: false }
+    const capacity = input.limit - (skip === 0 ? pinned : 0)
+    const [matches, ordinaryCount] = await Promise.all([
+      capacity === 0 ? [] : publicMatchQuery()
         .where(filter)
         .sort(sort)
-        .skip(skip)
-        .limit(input.limit)
+        .skip(Math.max(0, skip - pinned))
+        .limit(capacity)
         .lean()
         .exec(),
       Match.countDocuments(filter).exec(),
     ])
 
     return {
-      items: matches,
+      items: demo && skip === 0 ? [{
+        ...demo, id: 'demo', publicId: 'demo', streamSequence: (demo.demoOffset ?? 0) + demo.lastEventSequence,
+      }, ...matches] : matches,
       pagination: {
         page: input.page,
         limit: input.limit,
-        total,
-        totalPages: Math.ceil(total / input.limit),
+        total: ordinaryCount + pinned,
+        totalPages: Math.ceil((ordinaryCount + pinned) / input.limit),
       },
     }
   }

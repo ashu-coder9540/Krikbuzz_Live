@@ -24,6 +24,8 @@ export interface MatchScoreSnapshot {
 }
 
 export interface MatchBallPayload {
+  streamSequence?: number
+  demoCycle?: number
   matchId: string
   eventId: string
   matchVersion: number
@@ -135,6 +137,7 @@ export type MatchEvent = {
 type ServerEvents = {
   [K in keyof Broadcasts]: (payload: Broadcasts[K]) => void
 } & {
+  'demo:cycle': (event: { matchId: string; cycle: number; streamSequence: number }) => void
   'prediction:evaluated': (payload: Evaluation) => void
   'prediction:points:updated': (payload: PointsUpdate) => void
   'leaderboard:updated': (payload: { matchId: string }) => void

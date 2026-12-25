@@ -81,7 +81,9 @@ export interface IMatch {
   simulationEnabled: boolean
   startedAt?: Date
   completedAt?: Date
-  createdBy: Types.ObjectId
+  demoCycle?: number
+  demoOffset?: number
+  createdBy?: Types.ObjectId
   createdAt: Date
   updatedAt: Date
 }
@@ -349,10 +351,13 @@ const matchSchema = new Schema<IMatch, MatchModel>(
     },
     startedAt: { type: Date, default: null },
     completedAt: { type: Date, default: null },
+    demoCycle: { type: Number, min: 1, immutable: true, validate: Number.isSafeInteger },
+    demoOffset: { type: Number, min: 0, immutable: true, validate: Number.isSafeInteger,
+      required(this: IMatch) { return this.demoCycle !== undefined } },
     createdBy: {
       type: Schema.Types.ObjectId,
       ref: 'User',
-      required: [true, 'Creating user is required'],
+      required(this: IMatch) { return this.demoCycle === undefined },
     },
   },
   {
@@ -387,6 +392,7 @@ matchSchema.pre('validate', function () {
   }
 })
 
+matchSchema.index({ demoCycle: -1 }, { unique: true, partialFilterExpression: { demoCycle: { $exists: true } } })
 matchSchema.index({ status: 1, scheduledAt: -1 })
 matchSchema.index({ teamA: 1, scheduledAt: -1 })
 matchSchema.index({ teamB: 1, scheduledAt: -1 })

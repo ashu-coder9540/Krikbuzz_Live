@@ -20,6 +20,8 @@ export interface MatchScoreSnapshot {
 }
 
 export interface MatchBallPayload {
+  streamSequence?: number
+  demoCycle?: number
   matchId: string
   eventId: string
   matchVersion: number

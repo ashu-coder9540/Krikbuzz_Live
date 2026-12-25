@@ -186,6 +186,18 @@ Implement cricket scoring rules:
 - Chasing innings must end when the target is reached.
 - Completed matches must stop generating events.
 
+### Always-live demo
+
+Serve a stable public match named `demo` on startup. Display simulated cricket
+prominently with a Watch Live action. The custom engine must commit a delivery
+at least every three seconds in normal operation, including innings and cycle
+boundaries. A completed cycle remains immutable. Start a fresh internal Match
+and continue the global stream sequence without reusing an event number.
+Recover the latest cycle on restart. Ordinary simulation controls cannot stop
+or reset the demo. Preserve existing predictions under their original match IDs.
+
+### Ball event fields
+
 Every ball event must contain:
 
 - Unique event ID.
@@ -823,6 +835,7 @@ JWT_EXPIRES_IN=1d
 GEMINI_API_KEY=
 CLIENT_URL=http://localhost:5173
 SIMULATION_INTERVAL_MS=10000
+DEMO_SIMULATION_INTERVAL_MS=2500
 
 Frontend .env.example:
 

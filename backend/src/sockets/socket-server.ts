@@ -64,6 +64,7 @@ export interface ClientToServerEvents {
 }
 
 export interface ServerToClientEvents {
+  'demo:cycle': (payload: { matchId: string, cycle: number, streamSequence: number }) => void
   'leaderboard:updated': (payload: { matchId: string }) => void
   'prediction:evaluated': (payload: Evaluation) => void
   'prediction:points:updated': (payload: PointsUpdate) => void
@@ -279,7 +280,7 @@ export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketSe
 
       const joinPromise = (async (): Promise<MatchJoinResult> => {
         try {
-          const match = await Match.exists({ _id: matchId })
+          const match = await Match.exists(matchId === 'demo' ? { demoCycle: { $exists: true } } : { _id: matchId })
             .select('_id')
             .lean()
             .exec()

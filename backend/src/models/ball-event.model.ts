@@ -2,7 +2,6 @@ import mongoose, {
   HydratedDocument,
   Model,
   Schema,
-  Types,
 } from 'mongoose'
 import type {
   BallEvent as BallEventData,
@@ -67,6 +66,9 @@ const wicketDetailsSchema = new Schema<WicketDetails>(
 
 const ballEventSchema = new Schema<BallEventData, BallEventModel>(
   {
+    streamId: { type: String, enum: ['demo'], immutable: true },
+    streamSequence: { type: Number, min: 1, immutable: true, validate: Number.isSafeInteger },
+    demoCycle: { type: Number, min: 1, immutable: true, validate: Number.isSafeInteger },
     matchId: {
       type: Schema.Types.ObjectId,
       ref: 'Match',
@@ -232,6 +234,9 @@ ballEventSchema.pre('validate', function () {
   }
 })
 
+ballEventSchema.index({ streamId: 1, streamSequence: 1 }, {
+  unique: true, partialFilterExpression: { streamId: 'demo' },
+})
 ballEventSchema.index({ eventId: 1 }, { unique: true })
 ballEventSchema.index({ matchId: 1, sequenceNumber: 1 }, { unique: true })
 ballEventSchema.index({ matchId: 1, inningsNumber: 1, sequenceNumber: 1 })

@@ -25,12 +25,13 @@ export function MatchCard({ item, subscribe, featured = false, stale }: Props) {
     status === 'cancelled' ? 'Match cancelled' : status === 'innings_break' ? 'Between innings' :
     status === 'paused' ? 'Play paused' : game.current ? 'Innings ' + game.current : 'Awaiting play')
 
-  return <Link to={'/matches/' + item._id} data-match={item._id}
+  return <Link to={'/matches/' + (item.publicId ?? item._id)} data-match={item._id}
     className={'group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-navy-900 transition-colors hover:border-accent-400/60 ' +
       (featured ? 'featured p-5 sm:p-8' : 'p-5')}>
     <div className={featured ? 'relative max-w-2xl lg:w-2/3' : 'flex h-full flex-col'}>
       <div className="flex flex-wrap items-center gap-3">
         <MatchStatusBadge status={status} />
+        {item.publicId === 'demo' && <span className="caption text-accent-400">Simulated cricket</span>}
         <span className="caption">{featured && 'Featured · '}{item.format}</span>
         {!featured && <ArrowUpRight size={18} aria-hidden className="ml-auto text-slate-400 group-hover:text-accent-400" />}
       </div>
@@ -67,7 +68,7 @@ export function MatchCard({ item, subscribe, featured = false, stale }: Props) {
           <time dateTime={item.scheduledAt} className="flex items-center gap-2 text-xs text-slate-400">
             <CalendarDays size={14} aria-hidden />{matchTime(item.scheduledAt)}
           </time>
-          {featured && <span className="inline-flex items-center gap-2 rounded-lg bg-accent-400 px-4 py-2.5 text-sm font-bold text-navy-950">View match <ArrowUpRight size={16} /></span>}
+          {featured && <span className="inline-flex items-center gap-2 rounded-lg bg-accent-400 px-4 py-2.5 text-sm font-bold text-navy-950">{item.publicId === 'demo' ? 'Watch Live' : 'View match'} <ArrowUpRight size={16} /></span>}
         </div>
         {warning ? <p role="status" className="text-xs text-amber-300">Last known score · {view.isLoading ?
           'Recovering missed updates...' : view.error ? 'Unable to synchronize. Open match to retry.' : 'Updates interrupted'}</p> :

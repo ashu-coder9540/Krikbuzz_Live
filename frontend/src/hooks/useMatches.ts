@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSocket } from './useSocket'
 import { isAxiosError } from 'axios'
 import { fetchMatch, fetchMatches } from '../services/match.service'
 import type { Filter, Match, MatchPage } from '../types/match.types'
@@ -45,19 +46,37 @@ function useResource<T>(load: (signal: AbortSignal) => Promise<T>, refresh: bool
   } }
 }
 
+function useCycleRefresh(enabled: boolean, reload: () => void) {
+  const { socket } = useSocket()
+  useEffect(() => {
+    if (!enabled) return
+    socket.on('demo:cycle', reload)
+    socket.on('connect', reload)
+    return () => {
+      socket.off('demo:cycle', reload)
+      socket.off('connect', reload)
+    }
+  }, [enabled, socket, reload])
+}
+
 export function useMatches(filter: Filter, page: number) {
   const load = useCallback(async (signal: AbortSignal): Promise<Listing> => {
     const result = await fetchMatches(filter, page, signal)
-    let featured = result.items.find(item => item.status === 'live')
+    let featured = result.items.find(item => item.publicId === 'demo') ??
+      result.items.find(item => item.status === 'live')
     if (filter === 'All' && page === 1 && !featured && result.pagination.totalPages > 1) {
       featured = (await fetchMatches('Live', 1, signal, 1).catch(() => null))?.items[0]
     }
     return { ...result, featured }
   }, [filter, page])
-  return useResource(load, true)
+  const pageData = useResource(load, true)
+  useCycleRefresh(page === 1 && (filter === 'All' || filter === 'Live'), pageData.reload)
+  return pageData
 }
 
 export function useMatchDetails(id: string) {
   const load = useCallback((signal: AbortSignal) => fetchMatch(id, signal), [id])
-  return useResource(load, false)
+  const match = useResource(load, id === 'demo')
+  useCycleRefresh(id === 'demo', match.reload)
+  return match
 }

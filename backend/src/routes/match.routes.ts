@@ -1,4 +1,4 @@
-import { Router } from 'express'
+import { Router, type RequestHandler } from 'express'
 import {
   cancelMatch,
   createMatch,
@@ -19,7 +19,28 @@ import { matchValidators } from '../validators/match.validator.js'
 
 import { listOpportunities } from '../controllers/prediction.controller.js'
 
+import { latestDemo } from '../services/demo-match.service.js'
+import { Match } from '../models/match.model.js'
+import { AppError } from '../utils/AppError.js'
+
 const matchRouter = Router()
+
+matchRouter.param('id', async (request, response, next, value) => {
+  if (value === 'demo' && request.method === 'GET') {
+    const match = await latestDemo().select('_id')
+    if (!match) return next(new AppError('Demo unavailable', 404))
+    request.params.id = String(match._id)
+    response.locals.demo = true
+  }
+  next()
+})
+
+const ordinaryMatch: RequestHandler = async (request, _response, next) => {
+  if (await Match.exists({ _id: request.params.id, demoCycle: { $exists: true } })) {
+    throw new AppError('The demo runs automatically', 409)
+  }
+  next()
+}
 
 matchRouter.get('/:id/prediction-opportunities',
   validateRequest({ params: matchValidators.objectIdParam }), listOpportunities)
@@ -49,6 +70,7 @@ matchRouter.post(
   authenticate,
   authorizeRoles('admin'),
   validateRequest({ params: matchValidators.objectIdParam }),
+  ordinaryMatch,
   startMatch,
 )
 
@@ -57,6 +79,7 @@ matchRouter.post(
   authenticate,
   authorizeRoles('admin'),
   validateRequest({ params: matchValidators.objectIdParam }),
+  ordinaryMatch,
   pauseMatch,
 )
 
@@ -65,6 +88,7 @@ matchRouter.post(
   authenticate,
   authorizeRoles('admin'),
   validateRequest({ params: matchValidators.objectIdParam }),
+  ordinaryMatch,
   resumeMatch,
 )
 
@@ -73,6 +97,7 @@ matchRouter.post(
   authenticate,
   authorizeRoles('admin'),
   validateRequest({ params: matchValidators.objectIdParam }),
+  ordinaryMatch,
   cancelMatch,
 )
 

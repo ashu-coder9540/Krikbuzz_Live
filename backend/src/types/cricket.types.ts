@@ -129,6 +129,9 @@ export interface InningsState {
 }
 
 export interface BallEvent {
+  streamId?: 'demo'
+  streamSequence?: number
+  demoCycle?: number
   _id: Types.ObjectId
   matchId: Types.ObjectId
   eventId: string

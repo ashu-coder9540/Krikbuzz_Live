@@ -68,6 +68,20 @@ or expiry. There is no disabled-account field or immediate JWT revocation.
 Logout disconnects the current client. A previously issued token can remain
 valid until expiry. Choose an appropriate `JWT_EXPIRES_IN` for deployment.
 
+## Demo stream
+
+Use `match:join` with `{ "matchId": "demo" }` to follow the stream across
+cycles. Leave using the same alias. The regular room limits still apply.
+A demo `match:ball` carries the physical `matchId`, local `sequenceNumber`,
+`demoCycle` and increasing `streamSequence`. Clients subscribed through both
+the alias and physical room receive one copy of a ball.
+
+The public `demo:cycle` notification contains `matchId`, `cycle` and
+`streamSequence` at activation. The dashboard refreshes its alias on this
+notification and on reconnect. It subscribes to the resolved ObjectId and
+remounts cycle-specific views to avoid mixing history. Recover local gaps with
+the physical match's events endpoint. This interface uses Socket.IO.
+
 ## Public match rooms
 
 Browser handshakes with an Origin must match

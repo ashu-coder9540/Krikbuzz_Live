@@ -61,7 +61,7 @@ export class SimulationManager {
     if (existing?.running) return false
 
     const persisted = await this.persistence.loadMatch(matchId)
-    if (!persisted || !persisted.simulationEnabled) return false
+    if (!persisted || persisted.demoCycle || !persisted.simulationEnabled) return false
     if (persisted.status === 'paused') return false
     if (persisted.status === 'completed' || persisted.status === 'cancelled') return false
 
@@ -145,6 +145,7 @@ export class SimulationManager {
   async recoverPersistedMatches(): Promise<number> {
     const matches = await Match.find({
       simulationEnabled: true,
+      demoCycle: { $exists: false },
       status: { $in: ['live', 'innings_break'] },
     })
       .select('_id')

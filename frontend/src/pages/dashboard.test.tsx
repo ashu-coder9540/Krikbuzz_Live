@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../services/api'
@@ -11,8 +11,9 @@ import { TeamBadge } from '../components/matches/MatchUI'
 import HomePage from './HomePage'
 import MatchDetailsPage from './MatchDetailsPage'
 
-const state = vi.hoisted(() => ({ status: 'connected', rooms: new Set<string>() }))
-vi.mock('../hooks/useSocket', () => ({ useSocket: () => ({ status: state.status }) }))
+const state = vi.hoisted(() => ({ status: 'connected', rooms: new Set<string>(),
+  socket: { on: vi.fn(), off: vi.fn() } }))
+vi.mock('../hooks/useSocket', () => ({ useSocket: () => ({ status: state.status, socket: state.socket }) }))
 vi.mock('../hooks/useLiveMatch', () => ({
   useLiveMatch: (id: string | null) => {
     if (id) state.rooms.add(id)
@@ -50,6 +51,23 @@ beforeEach(() => {
   get.mockResolvedValue(listing([fixture()]))
 })
 afterEach(cleanup)
+
+it('opens the stable demo and switches rooms on rollover', async () => {
+  const match = { ...fixture(), publicId: 'demo' as const, demoCycle: 1 }
+  get.mockResolvedValue(listing([match]))
+  open()
+  const watch = await screen.findByText('Watch Live')
+  expect(watch.closest('a')?.getAttribute('href')).toBe('/matches/demo')
+  get.mockResolvedValue({ data: { data: { match } } })
+  fireEvent.click(watch)
+  await screen.findByText(/Simulated cricket .* Cycle 1/)
+  const next = 'b'.repeat(24)
+  get.mockResolvedValue({ data: { data: { match: { ...match, _id: next, demoCycle: 2 } } } })
+  const notify = state.socket.on.mock.calls.filter(([name]) => name === 'demo:cycle').at(-1)![1]
+  await act(async () => { notify() })
+  await screen.findByText(/Simulated cricket .* Cycle 2/)
+  expect(state.rooms.has(next)).toBe(true)
+})
 
 it('shows the list and opens match details', async () => {
   open()

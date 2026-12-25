@@ -311,6 +311,7 @@ JWT_SECRET=your_secure_jwt_secret
 JWT_EXPIRES_IN=1d
 CLIENT_URL=http://localhost:5173
 SIMULATION_INTERVAL_MS=10000
+DEMO_SIMULATION_INTERVAL_MS=2500
 INNINGS_BREAK_MS=10000
 ```
 
@@ -325,6 +326,29 @@ npm run dev
 Expected backend URL:
 
 http://localhost:5000
+
+### Always-live simulated cricket
+
+Start one backend process against a writable MongoDB replica set, then run
+`npm run dev` in `frontend`. Select **Watch Live** on the dashboard or visit
+[/matches/demo](http://localhost:5173/matches/demo). No admin login, manual
+match creation or seed command is needed. Server startup creates missing India
+and Australia squad records and the first T20 if required. Starting the server
+writes simulated history continuously. Use an isolated database for QA.
+
+- GET /api/matches pins the current demo on the first matching page. Look for
+  `id: "demo"` and `publicId: "demo"`. The underlying `_id` identifies one cycle.
+- GET /api/matches/demo resolves the current Match. Use its ObjectId for
+  consistent cycle-specific scorecards, commentary, recovery and rankings.
+- Each new cycle starts at zero. The public alias stays fixed. The global
+  `streamSequence` continues across cycles and restarts. Completed matches
+  and their deliveries remain available by ObjectId.
+- The demo uses a dedicated 2500 ms interval (500-2500 ms configurable).
+  It skips regular innings delays and seven-second prediction windows.
+  Timing settings for ordinary matches remain independent.
+- Deploy a single simulator process. Database stalls, downtime and sustained
+  CPU pressure can exceed the three-second target. Allow for ongoing storage
+  growth. See [engine behavior and verification](docs/cricket-engine-design.md#always-live-demo).
 
 ### Cricket Team and Player Seed Data
 
@@ -391,7 +415,8 @@ The backend can run isolated, seeded or normal match simulators. It uses
 recursive timers, MongoDB transactions, expected-match versions, stable
 event IDs, and match/sequence uniqueness constraints.
 
-Run the development-only complete match demonstration:
+The following optional development script plays one separate match and exits.
+The always-live demo starts through the server entry point above.
 
 ```bash
 cd backend
@@ -399,7 +424,7 @@ npm run seed:cricket
 npm run simulate:demo
 ```
 
-The demo creates an isolated demonstration Match and leaves existing
+The optional script creates an isolated demonstration Match and leaves existing
 Team, Player, and User records unchanged. It prints ball-by-ball
 progress and verifies persisted delivery sequences and totals.
 
@@ -826,7 +851,7 @@ Project requirements:
 |---------|-----|
 | Frontend | Coming Soon |
 | Backend | Coming Soon |
-| Live Demo | Coming Soon |
+| Local simulated demo | [Watch Live](http://localhost:5173/matches/demo) |
 
 Deployment links will be added after successful
 production deployment and testing.

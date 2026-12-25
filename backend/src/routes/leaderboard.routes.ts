@@ -1,4 +1,6 @@
 import { Router } from 'express'
+import { latestDemo } from '../services/demo-match.service.js'
+import { AppError } from '../utils/AppError.js'
 import { z } from 'zod'
 import { listRankings, personalRanking } from '../controllers/leaderboard.controller.js'
 import { authenticate } from '../middleware/auth.middleware.js'
@@ -13,6 +15,14 @@ const query = z.strictObject({
 const personal = z.strictObject({})
 
 const router = Router()
+router.param('matchId', async (request, _response, next, value) => {
+  if (value === 'demo') {
+    const demo = await latestDemo().select('_id')
+    if (!demo) return next(new AppError('Demo unavailable', 404))
+    request.params.matchId = String(demo._id)
+  }
+  next()
+})
 router.get('/leaderboard', validateRequest({ query }), listRankings)
 router.get('/leaderboard/me', authenticate, validateRequest({ query: personal }), personalRanking)
 router.get(['/leaderboard/matches/:matchId', '/matches/:matchId/leaderboard'],

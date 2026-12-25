@@ -110,7 +110,9 @@ export class MatchBroadcaster {
     event: SimulationEvent,
   ): void {
     try {
-      const room = matchRoomName(event.matchId)
+      const target = matchRoomName(event.matchId)
+      const room = event.type === 'ball.committed' && event.result.demoCycle
+        ? [target, matchRoomName('demo')] : target
 
       if (event.type === 'ball.committed') {
         const committed = event.result
@@ -125,6 +127,7 @@ export class MatchBroadcaster {
         const eventId = `sim-${event.matchId}-${committed.event.sequenceNumber}`
         const matchVersion = committed.matchVersion
         const ballPayload: MatchBallPayload = {
+          ...(committed.demoCycle && { demoCycle: committed.demoCycle, streamSequence: committed.streamSequence }),
           matchId: event.matchId,
           eventId,
           matchVersion,

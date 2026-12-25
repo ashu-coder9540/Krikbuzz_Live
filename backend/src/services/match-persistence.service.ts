@@ -25,6 +25,8 @@ export class TransactionNotSupportedError extends Error {
 }
 
 export interface CommittedSimulationResult {
+  streamSequence?: number
+  demoCycle?: number
   match: ScoringMatchState
   event: ValidatedScoringEvent
   eventDocumentId: string
@@ -35,6 +37,8 @@ export interface CommittedSimulationResult {
 }
 
 type PersistedMatch = {
+  demoCycle?: number
+  demoOffset?: number
   _id: Types.ObjectId
   __v: number
   title: string
@@ -462,9 +466,19 @@ export class MatchPersistenceService {
           await openBall(matchId, next.lastEventSequence + 1, next.currentInnings, intervalMs, session)
         }
 
+        // The immutable cycle offset and version-checked local sequence
+        // allocate a global number inside the same transaction as the score.
+        if (match.demoCycle !== undefined && match.demoOffset === undefined) {
+          throw new Error('Missing demo cycle offset')
+        }
+        const stream = match.demoOffset === undefined ? {} : {
+          streamId: 'demo' as const, demoCycle: match.demoCycle,
+          streamSequence: match.demoOffset + event.sequenceNumber,
+        }
         const eventDocument = await BallEvent.create(
           [{
             matchId: toObjectId(matchId),
+            ...stream,
             eventId: stableEventId,
             sequenceNumber: event.sequenceNumber,
             inningsNumber: event.inningsNumber,
@@ -497,6 +511,7 @@ export class MatchPersistenceService {
         if (!firstDocument) throw new Error('BallEvent insert returned no document')
 
         committed = {
+          ...stream,
           match: scoringResult.match,
           event,
           eventDocumentId: String(firstDocument._id),

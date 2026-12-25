@@ -357,6 +357,17 @@ feat: implement real-time cricket match centre
 
 ---
 
+## Competition milestone - Always-live demo
+
+- [x] Resolve public `demo`, initialize squads and start automatically.
+- [x] Commit sequenced deliveries and roll over to fresh T20 cycles.
+- [x] Recover the latest cycle and exclude it from ordinary simulator timers.
+- [x] Display Watch Live, simulated match status and score updates on Socket.IO.
+- [x] Verify the [cadence, rollover and restart](cricket-engine-design.md#always-live-demo).
+
+Native WebSocket replay, 50-client latency verification, competition over
+predictions, moderated chat and AI features remain separate work.
+
 # Day 4 - Predictions and Leaderboards
 
 Date: 24 December 2026
