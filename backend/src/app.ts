@@ -8,6 +8,7 @@ import notFoundMiddleware from './middleware/notFound.middleware.js'
 import authRouter from './routes/auth.routes.js'
 import healthRouter from './routes/health.routes.js'
 import teamRouter from './routes/team.routes.js'
+import predictionRouter from './routes/prediction.routes.js'
 import matchRouter from './routes/match.routes.js'
 
 const app = express()
@@ -43,6 +44,7 @@ app.use('/api', healthRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/teams', teamRouter)
 app.use('/api/matches', matchRouter)
+app.use('/api/predictions', predictionRouter)
 app.use(notFoundMiddleware)
 app.use(errorMiddleware)
 

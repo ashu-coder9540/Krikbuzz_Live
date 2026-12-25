@@ -1,8 +1,8 @@
 # Cricket prediction system design
 
-**Day 4 Steps 1–2 · Architecture and database models · 25 December 2026**
+**Day 4 Steps 1-3 | Architecture, models and submission APIs**
 
-Section 6 describes implemented Mongoose models. The services, routes, socket handlers, opportunity scheduling, settlement and leaderboard remain proposals. The [requirements](requirements.md) sections M3 and M4 govern acceptance. No separate challenge specification was found in the repository. Confirm the policy decisions in section 15 before enabling submissions.
+Sections 5, 6, 8 and 11 cover the implemented MVP through submission. Evaluation, points awards, prediction socket notifications and standings remain future work. See [requirements](requirements.md) M3 and M4.
 
 ## 1. Problem statement
 
@@ -79,7 +79,7 @@ Use one opportunity per match and canonical key. Examples are `winner`, `ball:43
 | Toss | Future unrevealed toss with a fixed deadline | Before the winner is drawn or disclosed |
 | Over types | Immediately before a new over, while no delivery in that over exists | Before generating its first attempt |
 
-**Timing proposal.** The current [configuration](../backend/src/config/env.ts) defaults to 3,000 ms between deliveries and 10,000 ms between innings. For a prediction-enabled demo propose a 10,000 ms delivery interval, a 7,000 ms entry window and a 3,000 ms margin. Schedule generation from the committed opening transition. Delay from publishing or network transit consumes usable time. Return `serverTime` and `closesAt` so the UI can display an approximate countdown. At the existing three-second pace, skip next-ball windows when the configured window plus margin cannot fit. Keep winner picks available. Never delay cricket for a missing prediction or wait for all fans. This design changes no runtime settings.
+**Timing.** The [runtime](../backend/src/config/env.ts) defaults to 10,000 ms between deliveries and 10,000 ms between innings. [Prediction configuration](../backend/src/config/prediction.config.ts) allows 7,000 ms for entry with a minimum 3,000 ms margin. Faster simulations skip next-ball opportunities. Winner windows remain available. Network and commit latency consume usable time. Application clocks set UTC opening and closing timestamps and should be synchronized to MongoDB. The REST server returns database time. A deadline immediately ends eligibility even if the stored OPEN state changes to LOCKED only at the next lifecycle transition. No backfill runs for existing matches.
 
 **Delivery identity.** Read `Match.lastEventSequence + 1` at the transition that opens the window. The sequence spans both innings. If sequence 42 was a wide and 43 is a no-ball, each consumes its own opportunity even if the next legal ball repeats the notation. Sequence 44 receives a new key. Do not predict the next *legal* ball unless a separate opportunity defines it.
 
@@ -120,7 +120,7 @@ The models use the default Mongoose connection and named exports. Import each mo
 - Locked and resolved windows require a lock time and reason. A directly voided window can skip locking. Terminal windows require a resolution time and `READY` or `DONE`. A void requires a reason. A resolved outcome must belong to the offered options.
 - Predictions default to `PENDING` with zero points. Submission must precede the copied deadline. A terminal grade requires an evaluation time at or after submission. Correct and incorrect outcomes must respectively match and differ from the selection. Pending and void picks have no actual outcome. Only correct picks receive positive integer points.
 - Ledger reasons are `CORRECT`, `INCORRECT` and `VOID`. Only `CORRECT` accepts a positive safe integer. Other reasons require zero. The ledger requires an explicit scoring version and has a creation timestamp only. Application code must insert entries once and never update, replace or delete them.
-- Schemas reject unknown fields and omit version keys from JSON. Opportunity and prediction saves use optimistic concurrency. Map documents to explicit public or owner response fields before returning them. Section 8 proposes wire names such as `type`, `selectedOption`, `winningOption`, `points` and `resolvedAt`.
+- Schemas reject unknown fields and omit version keys from JSON. Opportunity and prediction saves use optimistic concurrency. Map documents to explicit public or owner response fields before returning them. Section 8 links the current wire format.
 
 For a ball, retain `BallEvent.eventId` as evidence and verify the match and sequence. For match and toss results retain the Match version plus the normalized outcome. For completed overs retain the inclusive sequence range and final event ID. A locked window awaiting a future event has no settlement job yet. Terminal opportunities have `workStatus = READY` until all pending entries are processed, then `DONE`. Keep retries independent of the cricket status.
 
@@ -162,117 +162,17 @@ User identity and display name come from User. Team eligibility, status and the 
 
 ## 8. API contracts
 
-All contracts below are proposals. Follow the [existing API](api.md) envelope and the M4 match routes. A public opportunities response contains no user-specific choices. Use the submission route as the sole MVP write path. If the proposed `prediction:submit` socket command becomes mandatory, delegate to the same authenticated service and return equivalent acknowledgements.
+The [REST reference](api.md#prediction-apis) contains the implemented payloads, pagination and error examples. These paths supersede the earlier M4 placeholders.
 
-| Method and path | Access | Inputs and successful response |
+| Method and path | Access | Result |
 | --- | --- | --- |
-| GET `/api/matches/:matchId/predictions` | Public | Return currently eligible opportunities, UTC server time and revision. Empty list when none are open. |
-| POST `/api/matches/:matchId/predictions` | Authenticated fan | Strict body below. Return 201 after commit. |
-| GET `/api/matches/:matchId/predictions/me` | Authenticated owner | Match history, optional status, cursor and limit |
-| GET `/api/predictions/me` | Authenticated owner | Cross-match history, optional type, cursor and limit |
-| GET `/api/points/me` | Authenticated owner | Global summary or optional `matchId` scope |
-| GET `/api/leaderboard` | Public | Global ranking, cursor and limit |
-| GET `/api/matches/:matchId/leaderboard` | Public | Same ranking shape scoped to the match |
+| GET `/api/matches/:id/prediction-opportunities` | Public | Eligible window and server time |
+| POST `/api/predictions` | Fan | 201 after admission and insert commit |
+| GET `/api/predictions/me` | Owner | Cursor history with matchId, predictionType and status filters |
+| GET `/api/predictions/me/summary` | Owner | Counts, accuracy and ledger total |
+| GET `/api/predictions/:id` | Owner | Single prediction or 404 |
 
-All reads return 200 on success. Use the REST Bearer access token for personal routes. The proposed participation policy restricts submitting to `user` accounts to avoid match operators competing. Admins retain public viewing and REST administration.
-
-**Available opportunities** — example response for a live match.
-
-```json
-{
-  "success": true,
-  "message": "Available prediction opportunities",
-  "data": {
-    "serverTime": "2026-12-25T10:00:01.000Z",
-    "items": [{
-      "id": "bbbbbbbbbbbbbbbbbbbbbbbb",
-      "matchId": "aaaaaaaaaaaaaaaaaaaaaaaa",
-      "type": "NEXT_BALL",
-      "opportunityKey": "ball:43",
-      "targetSequence": 43,
-      "inningsNumber": 1,
-      "options": ["DOT", "RUNS", "BOUNDARY", "WICKET", "WIDE", "NO_BALL"],
-      "opensAt": "2026-12-25T10:00:00.000Z",
-      "closesAt": "2026-12-25T10:00:07.000Z",
-      "status": "OPEN",
-      "revision": 1,
-      "rewardPoints": 10
-    }]
-  }
-}
-```
-
-**Submit** — `POST /api/matches/aaaaaaaaaaaaaaaaaaaaaaaa/predictions`.
-
-```json
-{ "opportunityId": "bbbbbbbbbbbbbbbbbbbbbbbb", "selectedOption": "BOUNDARY" }
-```
-
-For a winner pick, submit the winner opportunity ID and one of its team IDs as the selection. Never accept points, identity, match state, timestamps or eligibility from the body.
-
-```json
-{
-  "success": true,
-  "message": "Prediction accepted",
-  "data": {
-    "prediction": {
-      "id": "cccccccccccccccccccccccc",
-      "opportunityId": "bbbbbbbbbbbbbbbbbbbbbbbb",
-      "selectedOption": "BOUNDARY",
-      "status": "PENDING",
-      "submittedAt": "2026-12-25T10:00:04.000Z",
-      "lockDeadline": "2026-12-25T10:00:07.000Z",
-      "points": 0
-    }
-  }
-}
-```
-
-**Read examples** — the following fragments show the `data` field of the common success envelope for history, personal points and standings respectively.
-
-```json
-{
-  "items": [{
-    "id": "cccccccccccccccccccccccc",
-    "matchId": "aaaaaaaaaaaaaaaaaaaaaaaa",
-    "opportunityId": "bbbbbbbbbbbbbbbbbbbbbbbb",
-    "type": "NEXT_BALL",
-    "targetSequence": 43,
-    "selectedOption": "BOUNDARY",
-    "winningOption": "BOUNDARY",
-    "status": "CORRECT",
-    "points": 10,
-    "submittedAt": "2026-12-25T10:00:04.000Z",
-    "lockDeadline": "2026-12-25T10:00:07.000Z",
-    "resolvedAt": "2026-12-25T10:00:10.200Z"
-  }],
-  "pagination": { "nextCursor": null, "hasMore": false }
-}
-```
-
-```json
-{ "totalPoints": 10, "correctPredictions": 1, "totalPredictions": 1, "voidCount": 0, "accuracyPercent": 100 }
-```
-
-```json
-{
-  "asOf": "2026-12-25T10:00:11.000Z",
-  "items": [{ "rank": 1, "displayName": "Asha", "totalPoints": 10, "correctPredictions": 1, "totalPredictions": 1, "accuracyPercent": 100 }],
-  "pagination": { "nextCursor": null, "hasMore": false }
-}
-```
-
-**Failures.** Use 400 for malformed IDs, invalid selections, extra fields or invalid pagination, 401 for missing or expired credentials, 403 for excluded roles, 404 for unknown matches or opportunities outside that match, 409 for a duplicate, closed window or stale state, 429 for throttling and 503 for unavailable transaction support or exhausted transient retries. Keep unexpected 500 responses generic. Use the existing validation detail shape.
-
-```json
-{
-  "success": false,
-  "message": "Request validation failed",
-  "errors": [{ "path": "selectedOption", "message": "Choose one of the available options" }]
-}
-```
-
-After a timed-out POST, query the owner's history for the opportunity. A second submission cannot replace a choice. On 409 refresh windows and history before offering any further action.
+An ambiguous POST can be checked through owner history. A second POST cannot replace an accepted pick. Future leaderboard routes remain proposals for global and match scopes.
 
 ## 9. Points rules and leaderboard
 
@@ -327,7 +227,7 @@ Use a coalesced global invalidation without personal payloads. Require a match I
 
 ### Transaction A — create and close opportunities
 
-Create a winner window with match creation. Create the first ball window in the start or second-innings transition and subsequent windows in the preceding delivery's transaction. Only create a successor for a live, active innings. In the same transaction close affected gates on start, pause, cancellation, innings change and completion. Existing single-document lifecycle writes would need transaction coverage when they also change opportunities. Reuse the Match version and cursor conditions already used by [match persistence](../backend/src/services/match-persistence.service.ts). Never upsert a fresh window for a previously targeted sequence during restart or replay.
+Create a winner window with match creation. Create the first ball window in the start or second-innings transition and subsequent windows in the preceding delivery's transaction. Only create a successor for a live, active innings. In the same transaction close affected gates on start, pause, cancellation, innings change and completion. Pause, cancellation and second-innings entry use transactions when changing windows. Reuse the Match version and cursor conditions already used by [match persistence](../backend/src/services/match-persistence.service.ts). Never upsert a fresh window for a previously targeted sequence during restart or replay.
 
 Before calling `generateBallEvent`, atomically lock the upcoming ball window and any windows for the upcoming over, then await commit. The simulator must verify the active match and expected sequence. If the lock fails due to a database error, retry before drawing. If there is no window because it was disabled or skipped by the committed opening transition, cricket can proceed. No independent background job may create a late window. Keep a locked window closed if generation or persistence fails. Only a committed outcome can trigger grading.
 
@@ -371,7 +271,7 @@ Use the driver transaction retry rules for transient conflicts and unknown commi
 
 - Use existing JWT `authenticate`, database-backed roles, `authorizeRoles`, Zod and the Express error envelope. Scope every personal query to the authenticated account. Never trust a body, URL or handshake role.
 - Keep writes on REST with HTTPS. Use WSS, allowed origins and the existing private room assignment for notifications. Anonymous sockets can read public windows and standings. No selection, email, JWT or private prediction history belongs in a public message.
-- Retain the global API limiter. Add a proposed submission limit of 10 attempts per authenticated account per 10 seconds plus an IP cap. Count rejected attempts. Return 429 with retry guidance. Rate limits supplement database constraints.
+- Retain the global API limiter. Apply a per-process submission limit of 10 attempts per authenticated account per 10 seconds plus an IP cap. Count rejected attempts. Return 429 with retry guidance. Rate limits supplement database constraints.
 - Validate ObjectIds, enum values, pagination limits and opaque cursors. Reject unknown fields, arbitrary sort expressions and query operators. Apply maximum query times and bounded worker concurrency. Coalesce ranking refreshes per scope.
 - Require transaction support. If unavailable, fail closed for prediction writes and retain unsettled work. Monitor overdue locks, conflicts, pending age, failed grades and ledger discrepancies. Log identifiers and reason codes without credentials or private selections.
 
@@ -413,15 +313,12 @@ Release checks should include two invariants. Every terminal prediction has exac
 
 1. **Step 1 complete.** Document architecture, policy choices and contracts.
 2. **Step 2 complete.** Define shared types, reward defaults, model validation, indexes and isolated model tests.
-3. Add opportunity transitions and the pre-generation lock. Prove early-close and concurrency behavior before accepting submissions.
-4. Add authenticated submission and owner history. Test duplicate requests, authorization and deadline boundaries.
-5. Implement settlement, ledger, recovery sweep and reconciliation checks. Validate deterministic match replay.
-6. Derive bounded standings and personal totals. Add public and private notifications, then the fan UI and reconnect tests.
-7. Consider optional types only after MVP acceptance. A toss prediction requires a new reveal boundary.
+3. **Step 3 complete.** Transactional opportunity management, fan admission, owner history and read-only totals. Run `npx --no-install vitest run src/routes/prediction-api.test.ts` after the isolated database setup and cricket seed.
+4. Implement settlement, ledger writes, recovery sweep and reconciliation checks.
+5. Derive bounded standings and add notifications, fan UI and reconnect tests.
+6. Consider optional types after MVP acceptance.
 
-### Open decisions before implementation
+### Open decisions for later steps
 
-- Confirm the original challenge's required categories, exact scoring, API paths, transport requirements and whether admins may compete. The proposed default is fan-only submission.
-- Confirm the proposed 10-second demo pace, 7-second window and skip policy for fast simulations.
 - Confirm wicket precedence, tie and partial-over void rules, preservation of committed awards after cancellation and leaderboard tie-breaks.
 - Confirm whether global standings need deeper history than the proposed top 100 and whether a separate pre-toss reveal is in scope.

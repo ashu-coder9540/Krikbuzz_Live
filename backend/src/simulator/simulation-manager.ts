@@ -1,3 +1,4 @@
+import { predictionIntervalMs } from '../config/prediction.config.js'
 import { Match } from '../models/match.model.js'
 import { MatchPersistenceService } from '../services/match-persistence.service.js'
 import { MatchSimulator } from './match-simulator.js'
@@ -23,7 +24,7 @@ export class SimulationManager {
     private readonly random: RandomGenerator,
     private readonly publisher?: SimulationEventPublisher,
     private readonly probabilityConfig?: BallProbabilityConfig,
-    private readonly simulationIntervalMs = 3000,
+    private readonly simulationIntervalMs = predictionIntervalMs,
     private readonly inningsBreakMs = 10_000,
   ) {}
 
@@ -33,6 +34,7 @@ export class SimulationManager {
       this.random,
       this.publisher,
       this.probabilityConfig,
+      this.simulationIntervalMs,
     )
   }
 
@@ -64,7 +66,7 @@ export class SimulationManager {
     if (persisted.status === 'completed' || persisted.status === 'cancelled') return false
 
     if (persisted.status === 'scheduled') {
-      await this.persistence.startMatch(matchId)
+      await this.persistence.startMatch(matchId, this.simulationIntervalMs)
     }
 
     const entry: SimulationEntry = {
@@ -209,7 +211,7 @@ export class SimulationManager {
       if (!entry.running || entry.generation !== generation) return
       const transition = (async () => {
         try {
-          await this.persistence.resumeAfterInningsBreak(entry.matchId)
+          await this.persistence.resumeAfterInningsBreak(entry.matchId, this.simulationIntervalMs)
           if (entry.running && entry.generation === generation) {
             this.scheduleNextDelivery(entry)
           }

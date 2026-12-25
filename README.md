@@ -57,7 +57,13 @@ remaining work. Day 4 Step 1 documents the
 [prediction system architecture](docs/prediction-system-design.md).
 Day 4 Step 2 adds the [prediction database models](docs/prediction-system-design.md#6-implemented-database-schemas)
 and versioned virtual rewards. The MVP prioritizes match winner and
-next-ball picks. Submission, evaluation, standings, chat and AI remain pending.
+next-ball picks. Day 4 Step 3 adds [prediction REST APIs](docs/api.md#prediction-apis)
+for public windows, fan submissions, private history and ledger summaries.
+Evaluation, points awards, standings, chat and AI remain pending.
+
+Use a replica set for match creation and simulation. Set `SIMULATION_INTERVAL_MS=10000`
+for seven-second next-ball windows. Existing faster overrides skip these windows.
+See [local prediction QA](docs/thunder-client/README.md#prediction-apis).
 
 ## ✨ Planned Features
 
@@ -298,7 +304,7 @@ MONGODB_TEST_URI=your_isolated_mongodb_test_database
 JWT_SECRET=your_secure_jwt_secret
 JWT_EXPIRES_IN=1d
 CLIENT_URL=http://localhost:5173
-SIMULATION_INTERVAL_MS=3000
+SIMULATION_INTERVAL_MS=10000
 INNINGS_BREAK_MS=10000
 ```
 
@@ -733,7 +739,7 @@ tokens. See [Socket.IO testing](docs/socket-api.md#testing) for live checks.
 | Day 1 | Project Setup and Authentication | Completed |
 | Day 2 | Cricket Match Engine and REST APIs | Completed |
 | Day 3 | Real-Time Match Centre | Completed |
-| Day 4 | Predictions, Leaderboard and Chat | Prediction models complete, services and UI pending |
+| Day 4 | Predictions, Leaderboard and Chat | Prediction REST APIs complete, settlement and UI pending |
 | Day 5 | AI Integration and UI Improvements | Pending |
 | Day 6 | Testing, Deployment and Submission | Pending |
 

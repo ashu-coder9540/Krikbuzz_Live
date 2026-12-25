@@ -114,3 +114,28 @@ assertions.
   The four new read-model requests also run post-response assertions in
   Thunder Client's **Tests/Results** panel; the Postman equivalents use
   `pm.test` assertions and can be run with Collection Runner.
+
+## Prediction APIs
+
+Use the import steps above or import `docs/postman/Krikbuzz-Live.postman_collection.json`
+in Postman. Set local variables only. Postman scripts write collection variables, so
+remove conflicting overrides. Use two separate registered fans. Put a fresh access token
+for the other fan in secondUserToken. Never share exported credentials or tokens.
+
+1. Run Normal user login for the first fan. Verify userToken matches data.accessToken.
+2. Set SIMULATION_INTERVAL_MS=10000 before starting the API. In the existing admin
+   Create match request set scheduledAt several minutes in the future and enable simulation.
+   Set matchId from data.match._id. Check teamAId is one of the selected teams.
+3. Before starting play, List prediction opportunities. Verify opportunityId matches
+   data.items[0].id. Run Invalid selection, Missing JWT and Invalid opportunity ID.
+4. Submit match winner once, then Duplicate winner. Verify predictionId matches
+   data.prediction.id. Run My predictions, Single prediction, My points summary and
+   Another user accessing my prediction. The other account should receive 404.
+5. Start the match through the existing admin request. Keep the original winner
+   opportunityId for Closed winner (409). Then list again and submit next ball within
+   seven seconds. If the list is empty, wait for the next delivery and refresh.
+6. Check the status assertions and captured variables after each response. If the client
+   does not apply a capture, copy the indicated field locally. Picks stay PENDING.
+
+The 13 requests are meant for staged execution. Running the whole folder at once
+cannot reproduce both scheduled and live windows. See [REST examples](../api.md#prediction-apis).

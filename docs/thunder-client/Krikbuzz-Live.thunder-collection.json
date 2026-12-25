@@ -38,6 +38,11 @@
       "_id": "krikbuzz-negative",
       "name": "Negative Testing",
       "containerId": ""
+    },
+    {
+      "_id": "krikbuzz-predictions",
+      "name": "Prediction APIs",
+      "containerId": ""
     }
   ],
   "requests": [
@@ -645,6 +650,427 @@
       "headers": [],
       "params": [],
       "tests": []
+    },
+    {
+      "_id": "kb-predictions-1",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Normal user login (expect 200)",
+      "url": "{{baseUrl}}/api/auth/login",
+      "method": "POST",
+      "sortNum": 5000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        },
+        {
+          "type": "set-env-var",
+          "custom": "json.data.accessToken",
+          "action": "setto",
+          "value": "{{userToken}}"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-2",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "List prediction opportunities (expect 200)",
+      "url": "{{baseUrl}}/api/matches/{{matchId}}/prediction-opportunities",
+      "method": "GET",
+      "sortNum": 6000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        },
+        {
+          "type": "set-env-var",
+          "custom": "json.data.items[0].id",
+          "action": "setto",
+          "value": "{{opportunityId}}"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-3",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Submit match winner (expect 201)",
+      "url": "{{baseUrl}}/api/predictions",
+      "method": "POST",
+      "sortNum": 7000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"opportunityId\": \"{{opportunityId}}\",\n  \"selection\": \"{{teamAId}}\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "201"
+        },
+        {
+          "type": "set-env-var",
+          "custom": "json.data.prediction.id",
+          "action": "setto",
+          "value": "{{predictionId}}"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-4",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Submit next ball (expect 201)",
+      "url": "{{baseUrl}}/api/predictions",
+      "method": "POST",
+      "sortNum": 8000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"opportunityId\": \"{{opportunityId}}\",\n  \"selection\": \"BOUNDARY\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "201"
+        },
+        {
+          "type": "set-env-var",
+          "custom": "json.data.prediction.id",
+          "action": "setto",
+          "value": "{{predictionId}}"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-5",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "My predictions (expect 200)",
+      "url": "{{baseUrl}}/api/predictions/me?limit=20&matchId={{matchId}}",
+      "method": "GET",
+      "sortNum": 9000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-6",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Single prediction (expect 200)",
+      "url": "{{baseUrl}}/api/predictions/{{predictionId}}",
+      "method": "GET",
+      "sortNum": 10000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-7",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "My points summary (expect 200)",
+      "url": "{{baseUrl}}/api/predictions/me/summary",
+      "method": "GET",
+      "sortNum": 11000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-8",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Duplicate winner (expect 409)",
+      "url": "{{baseUrl}}/api/predictions",
+      "method": "POST",
+      "sortNum": 12000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"opportunityId\": \"{{opportunityId}}\",\n  \"selection\": \"{{teamAId}}\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "409"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-9",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Invalid selection (expect 400)",
+      "url": "{{baseUrl}}/api/predictions",
+      "method": "POST",
+      "sortNum": 13000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"opportunityId\": \"{{opportunityId}}\",\n  \"selection\": \"INVALID\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "400"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-10",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Missing JWT (expect 401)",
+      "url": "{{baseUrl}}/api/predictions",
+      "method": "POST",
+      "sortNum": 14000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"opportunityId\": \"{{opportunityId}}\",\n  \"selection\": \"{{teamAId}}\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "401"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-11",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Closed winner (expect 409)",
+      "url": "{{baseUrl}}/api/predictions",
+      "method": "POST",
+      "sortNum": 15000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"opportunityId\": \"{{opportunityId}}\",\n  \"selection\": \"{{teamAId}}\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "409"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-12",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Invalid opportunity ID (expect 400)",
+      "url": "{{baseUrl}}/api/predictions",
+      "method": "POST",
+      "sortNum": 16000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"opportunityId\": \"bad-id\",\n  \"selection\": \"{{teamAId}}\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "400"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-13",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Another user accessing my prediction (expect 404)",
+      "url": "{{baseUrl}}/api/predictions/{{predictionId}}",
+      "method": "GET",
+      "sortNum": 17000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{secondUserToken}}"
+        }
+      ],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "404"
+        }
+      ]
     }
   ],
   "settings": {

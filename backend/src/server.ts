@@ -1,6 +1,8 @@
 import 'dotenv/config'
 import { createServer, type Server } from 'node:http'
 import mongoose from 'mongoose'
+import { Prediction } from './models/prediction.model.js'
+import { PredictionOpportunity } from './models/prediction-opportunity.model.js'
 import app from './app.js'
 import { connectDB } from './config/db.js'
 import { env } from './config/env.js'
@@ -84,6 +86,13 @@ process.on('SIGTERM', () => {
 
 async function startServer(): Promise<void> {
   await connectDB()
+  // Admission depends on the unique indexes even on a fresh deployment.
+  try {
+    await Promise.all([Prediction.init(), PredictionOpportunity.init()])
+  } catch {
+    await mongoose.disconnect()
+    throw new Error('Could not initialize prediction indexes')
+  }
 
   if (shutdownStarted) {
     await mongoose.disconnect()

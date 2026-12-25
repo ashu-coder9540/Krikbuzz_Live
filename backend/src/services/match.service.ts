@@ -1,4 +1,5 @@
-import { Types } from 'mongoose'
+import { openWinner } from './opportunity.service.js'
+import mongoose, { Types } from 'mongoose'
 import { AppError } from '../utils/AppError.js'
 import { Match } from '../models/match.model.js'
 import { Team } from '../models/team.model.js'
@@ -140,7 +141,7 @@ export class MatchService {
       throw new AppError('Scheduled date is invalid', 400)
     }
 
-    const match = await Match.create({
+    const match = new Match({
       title: input.title,
       teamA: input.teamAId,
       teamB: input.teamBId,
@@ -169,6 +170,10 @@ export class MatchService {
       createdBy: createdById,
     })
 
+    await mongoose.connection.transaction(async session => {
+      await match.save({ session })
+      await openWinner(match, session)
+    })
     return this.getMatch(String(match._id))
   }
 

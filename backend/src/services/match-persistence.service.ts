@@ -1,3 +1,5 @@
+import { predictionIntervalMs } from '../config/prediction.config.js'
+import { lockWindows, openBall } from './opportunity.service.js'
 import mongoose, { Types } from 'mongoose'
 import { applyBallEvent } from '../engine/scoring.engine.js'
 import type { ValidatedScoringEvent } from '../engine/event-validator.js'
@@ -241,7 +243,7 @@ export class MatchPersistenceService {
     return match ? toScoringMatch(match) : null
   }
 
-  async startMatch(matchId: string): Promise<ScoringMatchState | null> {
+  async startMatch(matchId: string, intervalMs = predictionIntervalMs): Promise<ScoringMatchState | null> {
     const match = await this.loadMatch(matchId)
     if (!match) return null
     if (match.status !== 'scheduled') return null
@@ -255,6 +257,9 @@ export class MatchPersistenceService {
           status: 'scheduled',
         }).session(session).exec()
         if (!latest) throw new MatchVersionConflictError()
+
+        await lockWindows(matchId, session, 'winner')
+        await openBall(matchId, latest.lastEventSequence + 1, 1, intervalMs, session)
 
         const battingTeam =
           latest.toss.tossWinner
@@ -325,10 +330,13 @@ export class MatchPersistenceService {
   }
 
   async pauseMatch(matchId: string): Promise<void> {
-    await Match.updateOne(
-      { _id: matchId, status: { $in: ['live', 'innings_break'] } },
-      { $set: { status: 'paused' }, $inc: { __v: 1 } },
-    ).exec()
+    await mongoose.connection.transaction(async session => {
+      const result = await Match.updateOne(
+        { _id: matchId, status: { $in: ['live', 'innings_break'] } },
+        { $set: { status: 'paused' }, $inc: { __v: 1 } }, { session },
+      )
+      if (result.matchedCount) await lockWindows(matchId, session)
+    })
   }
 
   async cancelMatch(matchId: string): Promise<boolean> {
@@ -338,11 +346,14 @@ export class MatchPersistenceService {
       throw new MatchVersionConflictError('Match cannot be cancelled in its current state')
     }
 
-    const result = await Match.updateOne(
-      { _id: matchId, status: match.status },
-      { $set: { status: 'cancelled', completedAt: new Date() }, $inc: { __v: 1 } },
-    ).exec()
-    return result.matchedCount === 1
+    return mongoose.connection.transaction(async session => {
+      const result = await Match.updateOne(
+        { _id: matchId, status: match.status },
+        { $set: { status: 'cancelled', completedAt: new Date() }, $inc: { __v: 1 } }, { session },
+      )
+      if (result.matchedCount) await lockWindows(matchId, session)
+      return result.matchedCount === 1
+    })
   }
 
   async resumeMatch(matchId: string): Promise<ScoringMatchState | null> {
@@ -362,17 +373,32 @@ export class MatchPersistenceService {
     return this.loadScoringMatch(matchId)
   }
 
-  async resumeAfterInningsBreak(matchId: string): Promise<ScoringMatchState | null> {
-    await Match.updateOne(
-      { _id: matchId, status: 'innings_break', currentInnings: null },
-      { $set: { status: 'live', currentInnings: 2 }, $inc: { __v: 1 } },
-    ).exec()
+  async resumeAfterInningsBreak(matchId: string, intervalMs = predictionIntervalMs): Promise<ScoringMatchState | null> {
+    await mongoose.connection.transaction(async session => {
+      const match = await Match.findOneAndUpdate(
+        { _id: matchId, status: 'innings_break', currentInnings: null },
+        { $set: { status: 'live', currentInnings: 2 }, $inc: { __v: 1 } }, { session },
+      )
+      if (match) await openBall(matchId, match.lastEventSequence + 1, 2, intervalMs, session)
+    })
     return this.loadScoringMatch(matchId)
+  }
+
+  // Commit the lock before drawing any random outcome, even if persistence later fails.
+  async prepareDelivery(matchId: string): Promise<ScoringMatchState | null> {
+    return mongoose.connection.transaction(async session => {
+      const match = await Match.findOne({ _id: matchId, status: 'live' })
+        .session(session).lean<PersistedMatch>()
+      if (!match || !match.currentInnings) return null
+      await lockWindows(matchId, session, `ball:${match.lastEventSequence + 1}`)
+      return toScoringMatch(match)
+    })
   }
 
   async persistBallEvent(
     matchId: string,
     event: ValidatedScoringEvent,
+    intervalMs = predictionIntervalMs,
   ): Promise<CommittedSimulationResult | null> {
     const session = await mongoose.startSession()
     let committed: CommittedSimulationResult | null = null
@@ -395,6 +421,7 @@ export class MatchPersistenceService {
           throw new MatchVersionConflictError()
         }
 
+        await lockWindows(matchId, session, `ball:${event.sequenceNumber}`)
         const scoringMatch = toScoringMatch(match)
         const scoringResult = applyBallEvent(scoringMatch, event)
 
@@ -428,6 +455,11 @@ export class MatchPersistenceService {
         ).exec()
         if (updateResult.matchedCount !== 1) {
           throw new MatchVersionConflictError()
+        }
+
+        const next = scoringResult.match
+        if (next.status === 'live' && next.currentInnings) {
+          await openBall(matchId, next.lastEventSequence + 1, next.currentInnings, intervalMs, session)
         }
 
         const eventDocument = await BallEvent.create(

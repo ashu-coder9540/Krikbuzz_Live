@@ -368,7 +368,7 @@ Estimated Time: 7-8 Hours
 - [x] Prioritize match winner and next-ball picks. Separate optional toss and over predictions.
 - [x] Specify admission deadlines, race handling, settlement retries, virtual points and leaderboard contracts.
 
-Confirm the open challenge rules in section 15 before enabling submissions.
+Section 15 tracks outstanding settlement and ranking decisions.
 
 ## Step 2 - Prediction Database Models
 
@@ -378,24 +378,34 @@ Confirm the open challenge rules in section 15 before enabling submissions.
 - [x] Document [stored fields and service responsibilities](prediction-system-design.md#6-implemented-database-schemas).
 
 Verification covered 77 model tests within 162 passing backend tests.
-Step 3 still needs to verify related records, enforce deadlines, handle
-duplicate keys and coordinate transactional writes. No prediction endpoints are active.
+
+## Step 3 - Prediction REST APIs and Submission Validation
+
+- [x] Open winner and delivery opportunities inside match lifecycle transactions.
+- [x] Enforce fan access, database deadlines, pre-draw locks and unique submissions.
+- [x] Add owner history, individual reads and a read-only ledger summary.
+- [x] Cover conflicts and lifecycle transitions in isolated integration tests.
+- [x] Extend both collections and document [prediction requests](api.md#prediction-apis).
+
+Step 3 verification passed all 173 backend tests on an isolated replica set.
+Both collections passed 13 request scenarios each through programmatic replay.
+Step 4 settlement and points awards remain pending. Accepted picks stay PENDING.
 
 ## Session 1 - Prediction Backend
 
 - [x] Create Prediction model.
-- [ ] Define verified prediction options.
+- [x] Define verified prediction options.
 - [x] Configure versioned prediction reward defaults.
 - [ ] Apply scoring rules during settlement.
-- [ ] Implement prediction windows.
-- [ ] Implement server-side lock deadlines.
-- [ ] Implement prediction submission.
-- [ ] Prevent duplicate predictions.
-- [ ] Reject late predictions.
+- [x] Implement prediction windows.
+- [x] Implement server-side lock deadlines.
+- [x] Implement prediction submission.
+- [x] Prevent duplicate predictions.
+- [x] Reject late predictions.
 - [ ] Implement prediction settlement.
 - [ ] Implement atomic points calculation.
 - [ ] Prevent double settlement.
-- [ ] Implement prediction history API.
+- [x] Implement prediction history API.
 
 ## Session 2 - Prediction UI and Leaderboard
 

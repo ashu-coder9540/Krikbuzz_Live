@@ -17,6 +17,7 @@ import { User } from '../models/user.model.js'
 import { Team } from '../models/team.model.js'
 import { Player } from '../models/player.model.js'
 import { Match } from '../models/match.model.js'
+import { PredictionOpportunity } from '../models/prediction-opportunity.model.js'
 import { BallEvent } from '../models/ball-event.model.js'
 import type { ValidatedScoringEvent } from '../engine/event-validator.js'
 import { MatchPersistenceService } from '../services/match-persistence.service.js'
@@ -80,6 +81,7 @@ describe('Match and Team REST API integration', () => {
   afterAll(async () => {
     if (mongoose.connection.readyState !== 1) return
     await simulationManager.stopAll()
+    await PredictionOpportunity.deleteMany({ matchId: { $in: [...readModelIds, matchId].filter(Boolean) } })
     await BallEvent.deleteMany({ matchId: { $in: readModelIds } })
     await Match.deleteMany({ _id: { $in: readModelIds } })
     if (matchId) {

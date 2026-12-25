@@ -17,7 +17,12 @@ import { authenticate, authorizeRoles } from '../middleware/auth.middleware.js'
 import { validateRequest } from '../middleware/validateRequest.middleware.js'
 import { matchValidators } from '../validators/match.validator.js'
 
+import { listOpportunities } from '../controllers/prediction.controller.js'
+
 const matchRouter = Router()
+
+matchRouter.get('/:id/prediction-opportunities',
+  validateRequest({ params: matchValidators.objectIdParam }), listOpportunities)
 
 matchRouter.get(
   '/',

@@ -1,5 +1,7 @@
 import type { PredictionType } from '../types/prediction.types.js'
 
+export const predictionIntervalMs = 10_000
+export const predictionWindowMs = 7_000
 export const scoringVersion = 1
 export const predictionRewards = Object.freeze({
   MATCH_WINNER: 100,

@@ -1,4 +1,4 @@
-# Match Management REST API
+# Match Management and Prediction REST API
 
 Base URL: `http://localhost:5000`
 
@@ -477,3 +477,119 @@ match IDs return `404`.
 - `409`: invalid lifecycle or concurrency conflict
 - `429`: rate limit exceeded
 - `500`: unexpected server error
+
+## Prediction APIs
+
+Use a transaction-capable MongoDB replica set. All GET requests return 200 on success.
+Only the opportunity list is public. Send `Authorization: Bearer <accessToken>` for personal routes.
+The API takes identity from the authenticated account. Only users with role `user` can submit.
+
+### Public availability
+
+`GET /api/matches/:id/prediction-opportunities` returns an empty items array outside eligible windows.
+
+```json
+{
+  "success": true,
+  "message": "Available prediction opportunities",
+  "data": {
+    "serverTime": "2026-12-25T10:00:01.000Z",
+    "items": [{
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbb",
+      "matchId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+      "predictionType": "NEXT_BALL",
+      "opportunityKey": "ball:43",
+      "targetSequence": 43,
+      "inningsNumber": 1,
+      "allowedSelections": ["WICKET", "WIDE", "NO_BALL", "BOUNDARY", "DOT", "RUNS"],
+      "opensAt": "2026-12-25T10:00:00.000Z",
+      "closesAt": "2026-12-25T10:00:07.000Z",
+      "rewardPoints": 10,
+      "status": "OPEN",
+      "revision": 1,
+      "available": true
+    }]
+  }
+}
+```
+
+Create a new scheduled match with a future scheduledAt for a MATCH_WINNER opportunity.
+Its options are the two team IDs and the reward is 100. The earlier of the scheduled
+deadline and start lock closes the window. No late backfill occurs.
+
+NEXT_BALL uses the next match-wide persisted sequence, including wides and no-balls.
+Set SIMULATION_INTERVAL_MS to at least 10000 for seven-second windows. Pausing locks
+the current sequence. Resume skips that target. Breaks and terminal matches have no
+available opportunities. The second innings continues the sequence.
+
+### Submit and retrieve
+
+`POST /api/predictions` accepts exactly two fields. For a winner pick use one returned team ID as selection.
+
+```json
+{ "opportunityId": "bbbbbbbbbbbbbbbbbbbbbbbb", "selection": "BOUNDARY" }
+```
+
+Example 201 response
+
+```json
+{
+  "success": true,
+  "message": "Prediction accepted",
+  "data": {
+    "prediction": {
+      "id": "cccccccccccccccccccccccc",
+      "matchId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+      "opportunityId": "bbbbbbbbbbbbbbbbbbbbbbbb",
+      "predictionType": "NEXT_BALL",
+      "targetSequence": 43,
+      "selection": "BOUNDARY",
+      "submittedAt": "2026-12-25T10:00:02.000Z",
+      "lockDeadline": "2026-12-25T10:00:07.000Z",
+      "status": "PENDING",
+      "pointsAwarded": 0
+    }
+  }
+}
+```
+
+MongoDB admits only OPEN windows with opensAt <= database time < closesAt.
+The conditional counter increment and insert share one transaction. Closure writes the
+same window before the simulator draws. A duplicate aborts both writes. A successful
+admission can receive its HTTP response after closing. On timeout check history.
+
+- `GET /api/predictions/:id` returns the owner's data.prediction or 404.
+- `GET /api/predictions/me?predictionType=NEXT_BALL&status=PENDING&limit=20`
+  accepts optional matchId, predictionType, status, limit (1-50) and cursor.
+  Results use descending submittedAt then descending ID. Pass data.pagination.nextCursor
+  unchanged with the same filters while hasMore is true. Each data.items entry has the
+  prediction shape above.
+- `GET /api/predictions/me/summary` reads only the owner's predictions and ledger.
+  Accuracy is `100 * correct / (correct + incorrect)`, or null before grading.
+  Example data for one pending pick
+
+```json
+{
+  "totalPredictions": 1, "pendingPredictions": 1, "correctPredictions": 0,
+  "incorrectPredictions": 0, "voidPredictions": 0, "totalPoints": 0, "accuracyPercent": null
+}
+```
+
+### Prediction errors
+
+```json
+{"success":false,"message":"Invalid selection","errors":[{"path":"selection","message":"Choose one of the available options"}]}
+```
+
+| HTTP | Meaning |
+| --- | --- |
+| 400 | Invalid ID, body, selection or history filters |
+| 401 | Missing or invalid credentials |
+| 403 | Admin trying to participate |
+| 404 | Missing resource or another owner's prediction |
+| 409 | Duplicate, expired, premature or stale submission |
+| 429 | Global IP limit or more than 10 submission attempts per account in 10 seconds |
+| 503 | Unsupported submission transaction or exhausted transaction retries |
+
+See [manual collection checks](thunder-client/README.md#prediction-apis) and
+[architecture](prediction-system-design.md). No grading or points writes run in this step.

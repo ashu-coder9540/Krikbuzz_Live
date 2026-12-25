@@ -35,6 +35,21 @@
     { "name": "teamBPlayer08Id", "value": "", "type": "string" },
     { "name": "teamBPlayer09Id", "value": "", "type": "string" },
     { "name": "teamBPlayer10Id", "value": "", "type": "string" },
-    { "name": "teamBPlayer11Id", "value": "", "type": "string" }
+    { "name": "teamBPlayer11Id", "value": "", "type": "string" },
+    {
+      "name": "secondUserToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "name": "opportunityId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "name": "predictionId",
+      "value": "",
+      "type": "string"
+    }
   ]
 }
