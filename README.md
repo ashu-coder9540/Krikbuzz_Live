@@ -53,7 +53,10 @@ in a tab and recovers from persisted REST history after gaps.
 
 Guests can watch live matches. Signed-in viewers use the same access
 token for REST and Socket.IO. See [the roadmap](docs/roadmap.md) for
-remaining work. Predictions, chat and AI remain planned.
+remaining work. Day 4 Step 1 documents the
+[prediction system architecture](docs/prediction-system-design.md).
+The proposed MVP covers match winner and next-ball picks, virtual points
+and standings. Prediction features, chat and AI remain unimplemented.
 
 ## ✨ Planned Features
 
@@ -727,7 +730,7 @@ tokens. See [Socket.IO testing](docs/socket-api.md#testing) for live checks.
 | Day 1 | Project Setup and Authentication | Completed |
 | Day 2 | Cricket Match Engine and REST APIs | Completed |
 | Day 3 | Real-Time Match Centre | Completed |
-| Day 4 | Predictions, Leaderboard and Chat | Pending |
+| Day 4 | Predictions, Leaderboard and Chat | Architecture complete, implementation pending |
 | Day 5 | AI Integration and UI Improvements | Pending |
 | Day 6 | Testing, Deployment and Submission | Pending |
 

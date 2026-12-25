@@ -38,7 +38,7 @@ Verify the original challenge requirements before coding.
 | 1 | Setup and Authentication | 15% | Completed |
 | 2 | Cricket Match Engine | 35% | Completed |
 | 3 | Real-Time Match Centre | 55% | Completed |
-| 4 | Predictions and Chat | 75% | Pending |
+| 4 | Predictions and Chat | 75% | Architecture complete, implementation pending |
 | 5 | AI Integration and UI | 90% | Pending |
 | 6 | Testing and Deployment | 100% | Pending |
 
@@ -361,6 +361,15 @@ feat: implement real-time cricket match centre
 
 Date: 24 December 2026
 Estimated Time: 7-8 Hours
+
+## Step 1 - Prediction System Architecture
+
+- [x] Document the [prediction system design](prediction-system-design.md).
+- [x] Prioritize match winner and next-ball picks. Separate optional toss and over predictions.
+- [x] Specify admission deadlines, race handling, settlement retries, virtual points and leaderboard contracts.
+
+This is a documentation milestone. Confirm the open challenge rules in
+section 15 before implementation. All backend, UI and chat tasks below remain pending.
 
 ## Session 1 - Prediction Backend
 
