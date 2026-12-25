@@ -12,14 +12,12 @@ export class MatchEventHistoryService {
     },
     committedThroughSequence?: number,
   ) {
-    const match = await Match.exists({ _id: id }).exec()
+    const match = await Match.findById(id).select('lastEventSequence').lean().exec()
     if (!match) throw new AppError('Match not found', 404)
 
     const sequenceFilter: Record<string, number> = {
       $gt: input.afterSequence,
-    }
-    if (committedThroughSequence !== undefined) {
-      sequenceFilter.$lte = committedThroughSequence
+      $lte: Math.min(match.lastEventSequence, committedThroughSequence ?? match.lastEventSequence),
     }
     const filter: Record<string, unknown> = {
       matchId: id,

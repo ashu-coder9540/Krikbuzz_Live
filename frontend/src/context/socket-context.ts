@@ -6,6 +6,7 @@ export interface Connection {
   error: string | null
 }
 export const SocketContext = createContext<(Connection & {
+  sessionExpired: boolean
   socket: LiveSocket
   acquire: () => () => void
 }) | null>(null)

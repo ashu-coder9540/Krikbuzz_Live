@@ -378,6 +378,8 @@ export class MatchPersistenceService {
     let committed: CommittedSimulationResult | null = null
     try {
       await session.withTransaction(async () => {
+        // A retried transaction may find the event already committed by another writer.
+        committed = null
         const match = await Match.findById(matchId).lean<PersistedMatch>().session(session).exec()
         if (!match) return
 

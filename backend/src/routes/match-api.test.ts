@@ -1,7 +1,14 @@
 import 'dotenv/config'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { io } from 'socket.io-client'
+import { initializeSocketServer, closeSocketServer } from '../sockets/socket-server.js'
+import { matchBroadcaster } from '../sockets/match-broadcaster.js'
+import { SimulationManager } from '../simulator/simulation-manager.js'
+import { simulationManager } from '../simulator/simulation-runtime.js'
 import mongoose, { Types } from 'mongoose'
 import request from 'supertest'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import jwt from 'jsonwebtoken'
 import app from '../app.js'
 import { connectDB } from '../config/db.js'
@@ -26,7 +33,7 @@ let teamBId = ''
 let teamAPlayers: Types.ObjectId[] = []
 let teamBPlayers: Types.ObjectId[] = []
 let matchId = ''
-let readModelMatchId = ''
+const readModelIds: string[] = []
 
 describe('Match and Team REST API integration', () => {
   beforeAll(async () => {
@@ -71,10 +78,10 @@ describe('Match and Team REST API integration', () => {
   })
 
   afterAll(async () => {
-    if (readModelMatchId) {
-      await BallEvent.deleteMany({ matchId: readModelMatchId }).exec()
-      await Match.deleteOne({ _id: readModelMatchId }).exec()
-    }
+    if (mongoose.connection.readyState !== 1) return
+    await simulationManager.stopAll()
+    await BallEvent.deleteMany({ matchId: { $in: readModelIds } })
+    await Match.deleteMany({ _id: { $in: readModelIds } })
     if (matchId) {
       await BallEvent.deleteMany({ matchId }).exec()
       await Match.deleteOne({ _id: matchId }).exec()
@@ -148,7 +155,7 @@ describe('Match and Team REST API integration', () => {
       hasMore: false,
     })
 
-    readModelMatchId = scheduledMatchId
+    readModelIds.push(scheduledMatchId)
     const persistence = new MatchPersistenceService()
     const started = await persistence.startMatch(scheduledMatchId)
     expect(started?.status).toBe('live')
@@ -218,6 +225,17 @@ describe('Match and Team REST API integration', () => {
         commentary: 'Dot ball.',
       },
     ]
+    const publish = vi.fn()
+    const insert = vi.spyOn(BallEvent, 'create').mockRejectedValueOnce(new Error('Insert failed'))
+    try {
+      const simulator = new MatchSimulator(persistence, new SeededRandomGenerator(1), publish)
+      await expect(simulator.runOneDelivery(scheduledMatchId)).rejects.toThrow('Insert failed')
+      expect(publish).not.toHaveBeenCalled()
+      expect((await Match.findById(scheduledMatchId))?.lastEventSequence).toBe(0)
+      expect(await BallEvent.countDocuments({ matchId: scheduledMatchId })).toBe(0)
+    } finally {
+      insert.mockRestore()
+    }
     for (const event of events) {
       expect(await persistence.persistBallEvent(scheduledMatchId, event)).not.toBeNull()
     }
@@ -325,6 +343,9 @@ describe('Match and Team REST API integration', () => {
       request(app).get(`/api/matches/${scheduledMatchId}/statistics`),
     ])
     expect(afterCommittedCursor.body.data.items).toEqual([])
+    const recovery = await request(app).get(`/api/matches/${scheduledMatchId}/events`)
+      .query({ afterSequence: 4, limit: 2 }).expect(200)
+    expect(recovery.body.data.items).toEqual([])
     expect(statsAfterUncommittedInsert.status).toBe(200)
     expect(statsAfterUncommittedInsert.body.data.statistics.innings[0].boundaryCount)
       .toEqual({ fours: 1, sixes: 0, total: 1 })
@@ -437,9 +458,12 @@ describe('Match and Team REST API integration', () => {
   })
 
   it('completes a deterministic two-innings match and preserves database consistency', async () => {
+    const login = await request(app).post('/api/auth/login')
+      .send({ email: adminUser.email, password: 'TemporaryApiPassword!123' }).expect(200)
+    const authorization = 'Bearer ' + login.body.data.accessToken
     const created = await request(app)
       .post('/api/matches')
-      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Authorization', authorization)
       .send({
         title: 'Deterministic Full Match',
         teamAId,
@@ -449,40 +473,72 @@ describe('Match and Team REST API integration', () => {
         format: 'T20',
         venue: 'Deterministic Test Ground',
         scheduledAt: new Date(Date.now() + 60_000).toISOString(),
-        simulationEnabled: false,
+        simulationEnabled: true,
         toss: { tossWinnerId: teamAId, tossDecision: 'bat' },
       })
     expect(created.status).toBe(201)
     const fullMatchId = created.body.data.match._id as string
-    readModelMatchId = fullMatchId
-
-    const persistence = new MatchPersistenceService()
-    const started = await persistence.startMatch(fullMatchId)
-    expect(started?.status).toBe('live')
-    expect(started?.currentInnings).toBe(1)
-
-    const simulator = new MatchSimulator(
-      persistence,
-      new SeededRandomGenerator(20261224),
-    )
-    let completed = false
-    for (let delivery = 0; delivery < 600; delivery += 1) {
-      const result = await simulator.runOneDelivery(fullMatchId)
-      if (!result) {
-        const intermediate = await Match.findById(fullMatchId)
-          .select('status')
-          .lean()
-          .exec()
-        if (intermediate?.status === 'innings_break') {
-          await persistence.resumeAfterInningsBreak(fullMatchId)
-        }
+    readModelIds.push(fullMatchId)
+    const server = createServer(app)
+    initializeSocketServer(server)
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('Missing test port')
+    const manager = new SimulationManager(new MatchPersistenceService(),
+      new SeededRandomGenerator(20261224), event => matchBroadcaster.publish(event), undefined, 10, 30)
+    const viewers = [{}, { token: userToken }, { token: login.body.data.accessToken }].map(auth => ({
+      socket: io('http://127.0.0.1:' + address.port, { auth, autoConnect: false, transports: ['websocket'] }),
+      balls: [] as number[], scores: [] as number[], commentary: [] as string[],
+      totals: [] as number[], order: [] as string[],
+      innings: [] as number[], results: [] as string[], statuses: [] as string[],
+    }))
+    try {
+      for (const method of ['start', 'pause', 'resume'] as const) {
+        vi.spyOn(simulationManager, method).mockImplementation(manager[method].bind(manager))
       }
-      if (result?.matchCompleted) {
-        completed = true
-        break
+      for (const viewer of viewers) {
+        const socket = viewer.socket
+        socket.on('match:ball', ball => {
+          viewer.order.push('ball')
+          viewer.balls.push(ball.sequenceNumber)
+          viewer.commentary.push(ball.commentary)
+        })
+        socket.on('match:score:update', update => {
+          viewer.order.push('score')
+          viewer.scores.push(update.sequenceNumber)
+          viewer.totals.push(update.score.runs)
+        })
+        socket.on('match:innings:complete', update => viewer.innings.push(update.inningsNumber))
+        socket.on('match:status:update', update => viewer.statuses.push(update.status))
+        socket.on('match:complete', update => viewer.results.push(update.result.summary))
+        socket.connect()
+        expect(await socket.timeout(3000).emitWithAck('match:join', { matchId: fullMatchId }))
+          .toMatchObject({ success: true })
       }
+      const control = (action: string) => request(server).post('/api/matches/' +
+        (action === 'start' ? fullMatchId.toUpperCase() : fullMatchId) + '/' + action)
+        .set('Authorization', authorization).expect(200)
+      await control('start')
+      await vi.waitFor(() => {
+        for (const viewer of viewers) expect(viewer.scores.length).toBeGreaterThan(0)
+      })
+      await control('pause')
+      expect(manager.isRunning(fullMatchId)).toBe(false)
+      const paused = await Match.findById(fullMatchId)
+      expect(paused?.status).toBe('paused')
+      expect(await BallEvent.countDocuments({ matchId: fullMatchId })).toBe(paused?.lastEventSequence)
+      await control('resume')
+      await vi.waitFor(() => {
+        for (const viewer of viewers) expect(viewer.results).toHaveLength(1)
+      }, { timeout: 100_000, interval: 100 })
+      expect(manager.isRunning(fullMatchId)).toBe(false)
+    } finally {
+      viewers.forEach(viewer => viewer.socket.disconnect())
+      vi.restoreAllMocks()
+      await manager.stopAll()
+      await closeSocketServer()
     }
-    expect(completed).toBe(true)
 
     const [match, eventDocuments] = await Promise.all([
       Match.findById(fullMatchId).lean().exec(),
@@ -500,6 +556,23 @@ describe('Match and Team REST API integration', () => {
     expect(eventDocuments.length).toBeGreaterThan(0)
 
     const sequences = eventDocuments.map((event) => event.sequenceNumber)
+    const totals = new Map<number, number>()
+    const runningScores = eventDocuments.map(event => {
+      const runs = (totals.get(event.inningsNumber) ?? 0) + event.totalRuns
+      totals.set(event.inningsNumber, runs)
+      return runs
+    })
+    expect(sequences).toEqual(Array.from({ length: sequences.length }, (_, i) => i + 1))
+    for (const viewer of viewers) {
+      expect(viewer.order).toEqual(sequences.flatMap(() => ['ball', 'score']))
+      expect(viewer.totals).toEqual(runningScores)
+      expect(viewer.balls).toEqual(sequences)
+      expect(viewer.scores).toEqual(sequences)
+      expect(viewer.commentary).toEqual(eventDocuments.map(event => event.commentary))
+      expect(viewer.innings).toEqual([1, 2])
+      expect(viewer.statuses).toEqual(['live', 'paused', 'live', 'completed'])
+      expect(viewer.results).toEqual([match?.result.summary])
+    }
     expect(sequences).toEqual([...sequences].sort((left, right) => left - right))
     expect(new Set(sequences).size).toBe(sequences.length)
 
@@ -539,6 +612,15 @@ describe('Match and Team REST API integration', () => {
     expect(summary.body.data.summary.status).toBe('completed')
     expect(scorecard.body.data.scorecard.innings).toHaveLength(2)
     expect(statistics.body.data.statistics.innings).toHaveLength(2)
+    for (const card of scorecard.body.data.scorecard.innings) {
+      const rows = eventDocuments.filter(event => event.inningsNumber === card.inningsNumber)
+      expect(card.batting.reduce((sum: number, row: { runs: number }) => sum + row.runs, 0))
+        .toBe(rows.reduce((sum, row) => sum + row.runsOffBat, 0))
+      expect(card.bowling.reduce((sum: number, row: { legalBalls: number }) => sum + row.legalBalls, 0))
+        .toBe(rows.filter(row => row.isLegalDelivery).length)
+    }
+    expect(commentary.body.data.items.map((row: { commentary: string }) => row.commentary))
+      .toEqual(eventDocuments.slice(0, 100).map(row => row.commentary))
   }, 120_000)
 
   it('creates a match and enforces lifecycle controls', async () => {
@@ -658,6 +740,7 @@ describe('Match and Team REST API integration', () => {
           commentary: 'API test boundary',
         },
       ])
+      await Match.updateOne({ _id: matchId }, { $set: { lastEventSequence: 2 } })
     }
 
     const events = await request(app)

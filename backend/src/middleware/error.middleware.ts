@@ -105,11 +105,8 @@ const errorMiddleware: ErrorRequestHandler = (error, _request, response, next) =
     return
   }
 
-  if (process.env.NODE_ENV !== 'production') {
-    console.error(error)
-  } else {
-    console.error('Unexpected server error')
-  }
+  // Request errors can contain bearer headers or the submitted body.
+  console.error('Unexpected server error', error instanceof Error ? error.name : 'Unknown')
   response.status(500).json({
     success: false,
     message: 'Internal server error',

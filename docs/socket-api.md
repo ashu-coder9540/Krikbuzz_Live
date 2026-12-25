@@ -3,7 +3,87 @@
 The Socket.IO server shares the same HTTP server and port as the REST API.
 The base connection URL is `http://localhost:5000` locally.
 
+## Authentication and authorization (Day 3 Step 9)
+
+Guests and signed-in viewers receive the same public cricket updates.
+Connect to the backend origin with the Socket.IO client. In production
+use HTTPS for REST and polling and WSS for WebSocket upgrades. Terminate
+TLS at a trusted proxy or server and keep credentials out of URLs, logs,
+analytics and public Vite variables.
+
+| Handshake | Result |
+| --- | --- |
+| No `auth.token` property | Guest with `socket.data.user === null` |
+| Valid access token and existing account | Verified `{ id, role, expiresAt }` on the server |
+| Empty, null, malformed, forged, expired, wrong token type or missing account | Refused with `connect_error.data.code === 'UNAUTHORIZED'` |
+| Account lookup unavailable | Refused with `AUTH_UNAVAILABLE`. Keep the session and retry later. |
+
+The client sends the raw access token in the Socket.IO namespace handshake.
+The server reuses the REST JWT verifier, checks the subject and expiry,
+and reads only the current account ID and role from MongoDB. Handshake
+role and user ID fields have no authority. Expiry is a Unix timestamp in
+milliseconds on the server. Tokens and email addresses stay out of the
+socket identity and broadcasts.
+
+```ts
+import { io } from 'socket.io-client'
+
+// Standalone example. The React app already owns a shared client.
+const socket = io(backendOrigin, {
+  auth: send => {
+    const token = readCurrentAccessToken()
+    send(token == null ? {} : { token })
+  },
+})
+```
+
+Only the server joins an authenticated socket to `user:<verifiedUserId>`.
+The client has no arbitrary join event. Disconnect removes all room
+memberships. Public match subscriptions use a separate limit.
+
+For a protected handler, validate the acknowledgement callback first,
+then call `authorizeSocketEvent(socket, access, acknowledge)` and return
+immediately if it returns false. The supported policies are `public`,
+`authenticated` and `admin`. The guard checks expiry on every protected
+call. A guest or expired session receives `UNAUTHORIZED`. An authenticated
+user lacking the required role receives `FORBIDDEN`. Both use the
+`{ success: false, error: { code, message } }` acknowledgement shape.
+The guard tests use test fixtures only. Match administration stays on
+admin REST endpoints.
+
+### Session lifecycle and limits
+
+Login, logout and account changes disconnect the current socket and open
+a new handshake on the same client. Public subscriptions survive the
+identity change and reconcile history using their last contiguous delivery.
+At expiry the server emits `auth:expired` and disconnects the viewer.
+The current REST API has no refresh flow. On expiry or explicit credential
+rejection the app clears the invalid session and reconnects once without
+credentials. The rejected connection never receives guest access. Sign in
+again for protected access. Network errors keep the REST session intact.
+
+Account existence and role are checked at handshake. Account deletion or
+role changes during an active connection take effect at the next handshake
+or expiry. There is no disabled-account field or immediate JWT revocation.
+Logout disconnects the current client. A previously issued token can remain
+valid until expiry. Choose an appropriate `JWT_EXPIRES_IN` for deployment.
+
 ## Public match rooms
+
+Browser handshakes with an Origin must match
+`SOCKET_ALLOWED_ORIGINS` (comma-separated, defaults to `CLIENT_URL`).
+Direct WebSocket connections use the same check as polling. Clients without
+an Origin, such as the Node test client, can connect.
+
+Include an acknowledgement callback for ping, join and leave. Packets
+without a callback are ignored. For example, with a connected client:
+
+```ts
+const ack = await socket.timeout(5000).emitWithAck('match:join', { matchId })
+if (!ack.success) throw new Error(ack.error.message)
+// Release this room when the last viewer unmounts.
+await socket.timeout(5000).emitWithAck('match:leave', { matchId })
+```
 
 Clients subscribe using:
 
@@ -44,6 +124,7 @@ Error acknowledgement:
 
 ## Connection events
 
+- `auth:expired` (server to client, no payload)
 - `connection:ping`
 - `connection:ready`
 - `match:join`
@@ -110,9 +191,9 @@ In `frontend/.env`, set `VITE_SOCKET_URL` to the backend origin and
 omitted, the client uses the page origin. Vite exposes these settings
 publicly. Never put credentials in them.
 
-`main.tsx` mounts one `SocketProvider` inside `AuthProvider`. The first
-consumer opens the shared client. The last consumer releases it. Public
-matches require no login. Socket failures do not change the REST session.
+`main.tsx` mounts one `SocketProvider` inside `AuthProvider`. After session
+restoration the first consumer opens the shared client. The last consumer
+releases it. Public matches require no login.
 
 ```tsx
 import { useSocket } from './hooks/useSocket'
@@ -240,6 +321,19 @@ no-ball followed by a delivery with the same notation but a different sequence.
 
 ## Testing
 
+Follow the [isolated test setup](../README.md#isolated-test-setup).
+`npm run test:integration` runs a seeded match with guest, fan and admin
+Socket.IO clients. It checks ball-before-score ordering, exact sequences, running
+totals and the final result. Recovery reads from `/events` stop at the
+match's committed sequence, even if an extra event document exists.
+
+For the React check, open the same match at desktop and mobile widths.
+Record the last over and score, interrupt the transport for several balls,
+and confirm the synchronized indicator appears after reconnect. Compare
+the latest score with `/summary`, then compare commentary sequence numbers
+with `/events`. Repeat during an innings change and after completion.
+The browser keeps bounded history. Use the Commentary tab for older pages.
+
 In `frontend`, run `npm test` for Vitest hook and page tests using jsdom,
 mocked socket events and mocked Axios responses. Run `npm run lint`,
 `npm run typecheck` and `npm run build` for frontend checks.
@@ -257,6 +351,12 @@ Run the official Socket.IO client integration suite:
 cd backend
 npm run test:sockets
 ```
+
+The suite verifies invalid credentials, account changes, private room
+isolation, event authorization, transport recovery and expiry. Run
+`npm test` in `frontend` to exercise login and logout while recovering.
+For a manual check, keep one guest viewer open while signing in and out
+in another tab. Both should keep receiving the same public deliveries.
 
 The suite uses two clients in a match room and another client in a different
 match room to verify isolation. It also verifies lifecycle and wide-delivery

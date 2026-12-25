@@ -102,6 +102,24 @@ describe('weighted ball generation', () => {
 })
 
 describe('simulation manager lifecycle', () => {
+  it('owns only one timer across concurrent starts and resumes', async () => {
+    vi.useFakeTimers()
+    const persistence = {
+      loadMatch: vi.fn(async () => ({ status: 'live', simulationEnabled: true })),
+      resumeMatch: vi.fn(async () => liveMatch()),
+      pauseMatch: vi.fn(),
+    } as unknown as MatchPersistenceService
+    const manager = new SimulationManager(persistence, new SeededRandomGenerator(1))
+    expect(await Promise.all([manager.start('a'), manager.start('a')])).toEqual([true, false])
+    expect(vi.getTimerCount()).toBe(1)
+    await manager.pause('a')
+    expect(vi.getTimerCount()).toBe(0)
+    expect(await Promise.all([manager.resume('a'), manager.resume('a')])).toEqual([true, false])
+    expect(vi.getTimerCount()).toBe(1)
+    await manager.stopAll()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   afterEach(() => {
     vi.useRealTimers()
   })

@@ -5,6 +5,11 @@ import request from 'supertest'
 import { io as createSocketClient, type Socket as ClientSocket } from 'socket.io-client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import app from '../app.js'
+import jwt from 'jsonwebtoken'
+import { env } from '../config/env.js'
+import { generateAccessToken } from '../utils/jwt.js'
+import { User } from '../models/user.model.js'
+import { authorizeSocketEvent } from './socket-auth.js'
 import { Match } from '../models/match.model.js'
 import {
   closeSocketServer,
@@ -20,9 +25,7 @@ const clients: ClientSocket[] = []
 
 afterEach(async () => {
   for (const client of clients) {
-    if (client.connected) {
-      client.disconnect()
-    }
+    client.disconnect()
   }
   clients.length = 0
   vi.restoreAllMocks()
@@ -68,8 +71,9 @@ function mockExistingMatches(matchIds: string[]): void {
   })
 }
 
-async function connectClient(url: string): Promise<ClientSocket> {
+async function connectClient(url: string, auth: Record<string, unknown> = {}): Promise<ClientSocket> {
   const client = createSocketClient(url, {
+    auth,
     transports: ['websocket'],
     reconnection: false,
   })
@@ -94,7 +98,168 @@ function emitAck(
   })
 }
 
+describe('Socket.IO identities and event permissions', () => {
+  const fan = { id: '507f1f77bcf86cd799439013', role: 'user', email: 'fan@example.com' } as const
+  const admin = { id: '507f1f77bcf86cd799439014', role: 'admin', email: 'admin@example.com' } as const
+  function signed(type: string, seconds: number) {
+    return jwt.sign({ sub: fan.id, email: fan.email, role: fan.role, type },
+      env.JWT_SECRET, { issuer: 'krikbuzz-live', expiresIn: seconds })
+  }
+  function users() {
+    vi.spyOn(User, 'findById').mockImplementation(id => ({
+      select: () => ({ lean: () => ({ exec: async () => {
+        const account = [fan, admin].find(item => item.id === id)
+        return account ? { _id: account.id, role: account.role } : null
+      } }) }),
+    }) as never)
+  }
+
+  it.each(['null', 'empty', 'malformed', 'invalid', 'expired', 'tampered', 'refresh', 'deleted'])(
+    'rejects %s tokens without falling back to a guest', async scenario => {
+      users()
+      const credentials: Record<string, unknown> = {
+        null: null, empty: '', malformed: 123, invalid: 'invalid',
+        expired: signed('access', -10), tampered: generateAccessToken(fan) + 'bad',
+        refresh: signed('refresh', 60), deleted: generateAccessToken({ ...fan, id: 'a'.repeat(24) }),
+      }
+      const client = createSocketClient(await listen(), {
+        auth: { token: credentials[scenario] }, reconnection: false,
+      })
+      clients.push(client)
+      const error = await new Promise<Error>((resolve, reject) => {
+        client.once('connect_error', resolve)
+        client.once('connect', () => reject(new Error('Unexpected anonymous fallback')))
+      })
+      expect(error).toMatchObject({ message: 'Invalid or expired access token', data: { code: 'UNAUTHORIZED' } })
+      expect(tryGetSocketServer()?.sockets.sockets.size).toBe(0)
+    })
+
+  it('uses database roles, isolates private rooms and guards test-only events', async () => {
+    users()
+    const url = await listen()
+    const server = tryGetSocketServer()!
+    server.on('connection', peer => {
+      peer.onAny((name, ack) => {
+        if (name !== 'public' && name !== 'authenticated' && name !== 'admin') return
+        if (authorizeSocketEvent(peer, name, ack)) ack({ success: true })
+      })
+    })
+    const guest = await connectClient(url, { role: 'admin', userId: admin.id })
+    const user = await connectClient(url, {
+      token: generateAccessToken({ ...fan, role: 'admin' }), role: 'admin', userId: admin.id,
+    })
+    const owner = await connectClient(url, { token: generateAccessToken(admin) })
+    const peer = (client: ClientSocket) => server.sockets.sockets.get(client.id!)!
+    expect(peer(guest).data.user).toBeNull()
+    expect(peer(user).data.user).toEqual({ id: fan.id, role: 'user', expiresAt: expect.any(Number) })
+    expect(peer(user).handshake.auth).toEqual({})
+    expect(peer(owner).data.user?.role).toBe('admin')
+    const probe = (client: ClientSocket, event: string) => client.timeout(1000).emitWithAck(event)
+    expect(await probe(guest, 'public')).toEqual({ success: true })
+    expect(await probe(guest, 'authenticated')).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
+    expect(await probe(user, 'authenticated')).toEqual({ success: true })
+    expect(await probe(user, 'admin')).toMatchObject({ error: { code: 'FORBIDDEN' } })
+    expect(await probe(owner, 'admin')).toEqual({ success: true })
+    for (const client of [guest, user]) {
+      expect(await emitAck(client, 'match:join', { matchId: 'user:' + admin.id }))
+        .toMatchObject({ success: false, error: { code: 'INVALID_MATCH_ID' } })
+    }
+    expect(server.sockets.adapter.rooms.get('user:' + fan.id)).toEqual(new Set([user.id]))
+    expect(server.sockets.adapter.rooms.get('user:' + admin.id)).toEqual(new Set([owner.id]))
+    peer(owner).data.user = { id: admin.id, role: 'admin', expiresAt: Date.now() - 1 }
+    expect(await probe(owner, 'admin')).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
+  })
+
+  it('removes private membership when a connected token expires', async () => {
+    users()
+    const url = await listen()
+    const client = await connectClient(url, { token: signed('access', 2) })
+    const rooms = tryGetSocketServer()!.sockets.adapter.rooms
+    expect(rooms.has('user:' + fan.id)).toBe(true)
+    const expired = vi.fn()
+    client.on('auth:expired', expired)
+    await new Promise<void>(resolve => client.once('disconnect', () => resolve()))
+    expect(expired).toHaveBeenCalledOnce()
+    expect(rooms.has('user:' + fan.id)).toBe(false)
+  })
+
+  it('reauthenticates one client on account changes and transport recovery', async () => {
+    users()
+    const url = await listen()
+    const server = tryGetSocketServer()!
+    const client = createSocketClient(url, {
+      autoConnect: false, reconnectionDelay: 20, reconnectionAttempts: 2,
+    })
+    clients.push(client)
+    const connected = () => new Promise<void>((resolve, reject) => {
+      client.once('connect', resolve)
+      client.once('connect_error', reject)
+    })
+    const join = async (auth: Record<string, unknown>) => {
+      client.disconnect()
+      client.auth = auth
+      const ready = connected()
+      client.connect()
+      await ready
+      expect(server.sockets.sockets.size).toBe(1)
+      return server.sockets.sockets.get(client.id!)!
+    }
+    expect((await join({})).data.user).toBeNull()
+    const first = await join({ token: generateAccessToken(fan) })
+    expect(first.data.user?.id).toBe(fan.id)
+    const recovered = connected()
+    first.conn.close()
+    await recovered
+    expect(server.sockets.sockets.get(client.id!)?.data.user?.id).toBe(fan.id)
+    expect((await join({ token: generateAccessToken(admin) })).data.user?.id).toBe(admin.id)
+    expect(server.sockets.adapter.rooms.has('user:' + fan.id)).toBe(false)
+    expect((await join({})).data.user).toBeNull()
+    expect(server.sockets.adapter.rooms.has('user:' + admin.id)).toBe(false)
+  })
+
+  it('distinguishes a database outage from a rejected credential', async () => {
+    vi.spyOn(User, 'findById').mockImplementation(() => { throw new Error('Database offline') })
+    const client = createSocketClient(await listen(), {
+      auth: { token: generateAccessToken(fan) }, reconnection: false,
+    })
+    clients.push(client)
+    const error = await new Promise<Error>(resolve => client.once('connect_error', resolve))
+    expect(error).toMatchObject({
+      message: 'Authentication temporarily unavailable', data: { code: 'AUTH_UNAVAILABLE' },
+    })
+  })
+})
+
 describe('Socket.IO server setup', () => {
+  it('ignores packets missing callbacks and client-authored scores', async () => {
+    const client = await connectClient(await listen())
+    const matchId = '507f1f77bcf86cd799439011'
+    mockExistingMatches([matchId])
+    await emitAck(client, 'match:join', { matchId })
+    const received = vi.fn()
+    client.on('match:score:update', received)
+    client.emit('connection:ping')
+    client.emit('connection:ping', 'invalid')
+    client.emit('match:join', {})
+    client.emit('match:leave', { matchId })
+    client.emit('test:room-broadcast', {})
+    client.emit('match:score:update', { matchId, runs: 999 })
+    expect(await client.timeout(1000).emitWithAck('connection:ping')).toMatchObject({ ok: true })
+    expect(received).not.toHaveBeenCalled()
+    expect(tryGetSocketServer()?.sockets.adapter.rooms.get(matchRoomName(matchId))?.has(client.id!)).toBe(true)
+  })
+
+  it('rejects a direct WebSocket handshake from a foreign browser origin', async () => {
+    const client = createSocketClient(await listen(), {
+      transports: ['websocket'], reconnection: false, extraHeaders: { Origin: 'https://foreign.invalid' },
+    })
+    clients.push(client)
+    await new Promise<void>((resolve, reject) => {
+      client.once('connect_error', () => resolve())
+      client.once('connect', () => reject(new Error('Unexpected connection')))
+    })
+  })
+
   it('normalizes match IDs and builds the centralized match room name', () => {
     const matchId = '507f1f77bcf86cd799439011'
     expect(normalizeMatchId(`  ${matchId}  `)).toBe(matchId)

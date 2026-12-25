@@ -45,13 +45,15 @@ prediction handling.
 
 ## 🚧 Project Status
 
-Currently under active development.
+Day 3 integration testing covers the public match centre. Express and
+Socket.IO share an HTTP server. Admin REST requests control the simulator.
+MongoDB commits the match and delivery together before the broadcaster
+sends updates to a match room. React shares one socket across viewers
+in a tab and recovers from persisted REST history after gaps.
 
-Development duration: 6 days.
-
-The features and architecture described below represent
-the planned implementation. Completion status will be
-updated as each module is implemented and tested.
+Guests can watch live matches. Signed-in viewers use the same access
+token for REST and Socket.IO. See [the roadmap](docs/roadmap.md) for
+remaining work. Predictions, chat and AI remain planned.
 
 ## ✨ Planned Features
 
@@ -259,12 +261,10 @@ be verified after project initialization.
 
 ### Prerequisites
 
-- Node.js (compatible LTS version)
+- Node.js (verified with 22.15.0)
 - npm
 - Git
-- MongoDB Atlas account
-- Gemini API key
-- Visual Studio Code
+- MongoDB replica set, local or Atlas, with transaction support
 
 ### 1. Clone the Repository
 
@@ -277,10 +277,12 @@ cd Krikbuzz_Live
 
 ```bash
 cd backend
-npm install
+npm ci
 ```
 
-Create a `.env` file using `.env.example`.
+Copy `backend/.env.example` to `backend/.env` and replace placeholders.
+Generate a private JWT secret of at least 32 characters. Leave optional
+keys unset. Keep local credentials out of Git and browser settings.
 
 ```env
 PORT=5000
@@ -289,13 +291,14 @@ MONGODB_URI=your_mongodb_connection_string
 MONGODB_TEST_URI=your_isolated_mongodb_test_database
 JWT_SECRET=your_secure_jwt_secret
 JWT_EXPIRES_IN=1d
-GEMINI_API_KEY=your_gemini_api_key
 CLIENT_URL=http://localhost:5173
 SIMULATION_INTERVAL_MS=3000
 INNINGS_BREAK_MS=10000
 ```
 
-Start the backend:
+For local development set `MONGODB_URI` to your development database.
+Set `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` locally if you
+need to run `npm run seed:admin`. Start the backend with the following command.
 
 ```bash
 npm run dev
@@ -348,7 +351,7 @@ The backend includes a pure, deterministic cricket scoring engine under
 `backend/src/engine`. It accepts a plain match state and validated ball
 event, and returns a cloned updated state without mutating the input.
 
-Run the engine unit tests:
+Run the backend suite using the [isolated test setup](#isolated-test-setup).
 
 ```bash
 cd backend
@@ -401,8 +404,20 @@ http://localhost:5000
 
 For production, use the deployed backend HTTPS/WSS origin in
 `SOCKET_ALLOWED_ORIGINS` or `CLIENT_URL`. Wildcard origins are not used.
-Socket.IO allows anonymous public connections in this setup. Privileged
-socket operations are not implemented or exposed at this stage.
+### Socket authentication and authorization (Day 3 Step 9)
+
+Omit `auth.token` to watch public matches anonymously. Signed-in clients
+send their current access JWT in `socket.handshake.auth.token`. An invalid
+credential rejects the handshake. The server loads the account role from
+MongoDB and joins only the verified user's private room. Match controls
+remain admin-only REST requests.
+
+The shared React client reconnects and recovers public updates on login,
+account changes and logout. On expiry it clears the session and reconnects
+as a guest. There is no refresh endpoint. Sign in again for authenticated
+access. Use HTTPS/WSS in production and never put tokens in URLs or logs.
+See [the socket guide](docs/socket-api.md) for event guards, expiry,
+security limitations and test instructions.
 
 Socket environment variables:
 
@@ -501,8 +516,7 @@ npm run test:sockets
 
 In `NODE_ENV=test`, the suite uses `test:room-broadcast` to verify that
 clients in different match rooms receive isolated test messages. This event
-is not registered in production and no cricket score broadcast is implemented
-by this Step 2.
+is available only in tests.
 
 HTTP tools such as Thunder Client and Postman can test REST compatibility,
 but they cannot exercise Socket.IO room membership or acknowledgements.
@@ -528,7 +542,7 @@ Open another terminal:
 
 ```bash
 cd frontend
-npm install
+npm ci
 ```
 
 Create a `.env` file:
@@ -647,7 +661,7 @@ The project is designed to implement:
 - JWT-based authentication.
 - Role-based authorization.
 - Server-side request validation.
-- Socket authentication.
+- Public read-only match rooms with origin and subscription checks.
 - Rate limiting.
 - Prediction deadline validation.
 - Duplicate event prevention.
@@ -665,7 +679,38 @@ HttpOnly, Secure, SameSite cookies for production auth.
 
 ## 🧪 Testing
 
-Planned testing coverage:
+### Isolated test setup
+
+Use a fresh PowerShell terminal in `backend`. Configure a disposable
+replica set database with its own name in `MONGODB_TEST_URI`. Verify
+the destination before seeding. The test guard rejects missing, unnamed
+and matching host/database targets. It cannot detect all host aliases.
+Vitest and test mode never fall back to `MONGODB_URI`.
+
+```powershell
+$env:NODE_ENV = 'test'
+npm run seed:cricket
+npm run test:integration
+npm run test:sockets
+npm test
+npm run typecheck
+npm run build
+```
+
+Close that terminal before starting the development server. The integration
+suite needs IND and AUS with 11 players each. It signs in a temporary admin,
+starts a seeded T20 through REST, pauses and resumes, checks guest, fan
+and admin clients against persisted events through both innings and compares the
+result, batting runs, bowling balls and commentary. A separate failed
+insert verifies rollback and silence from the publisher. The focused
+suites are included in `npm test`. There is no backend lint script.
+
+For either API collection, fill the local team, player and token variables
+using [the collection guide](docs/thunder-client/README.md). Each playing
+XI requires eleven distinct IDs belonging to that team. Never export live
+tokens. See [Socket.IO testing](docs/socket-api.md#testing) for live checks.
+
+### Current coverage
 
 - Authentication and authorization.
 - Cricket scoring logic.
@@ -673,25 +718,7 @@ Planned testing coverage:
 - REST API integration.
 - WebSocket communication.
 - Multiple concurrent clients.
-- Prediction settlement.
-- Duplicate prediction prevention.
-- Chat functionality.
-- AI response grounding.
-- AI service failure handling.
-
-Backend verification commands:
-
-```bash
-cd backend
-npm test
-npm run typecheck
-npm run build
-```
-
-Day 2 Step 8 verification completed: the backend suite passed 53 tests across
-4 test files. TypeScript typecheck and the production build passed. The
-available frontend ESLint check also passed. The backend package has no
-dedicated backend lint script. Day 3 adds Socket.IO server and React client tests.
+- StrictMode listener cleanup, recovery retries, match switches and late responses.
 
 ## 📅 Six-Day Development Roadmap
 
@@ -699,7 +726,7 @@ dedicated backend lint script. Day 3 adds Socket.IO server and React client test
 |-----|--------------------|--------|
 | Day 1 | Project Setup and Authentication | Completed |
 | Day 2 | Cricket Match Engine and REST APIs | Completed |
-| Day 3 | Real-Time Match Centre | In progress |
+| Day 3 | Real-Time Match Centre | Completed |
 | Day 4 | Predictions, Leaderboard and Chat | Pending |
 | Day 5 | AI Integration and UI Improvements | Pending |
 | Day 6 | Testing, Deployment and Submission | Pending |

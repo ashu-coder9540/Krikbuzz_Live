@@ -37,7 +37,7 @@ Verify the original challenge requirements before coding.
 |-----|--------|-----------------|--------|
 | 1 | Setup and Authentication | 15% | Completed |
 | 2 | Cricket Match Engine | 35% | Completed |
-| 3 | Real-Time Match Centre | 55% | In progress |
+| 3 | Real-Time Match Centre | 55% | Completed |
 | 4 | Predictions and Chat | 75% | Pending |
 | 5 | AI Integration and UI | 90% | Pending |
 | 6 | Testing and Deployment | 100% | Pending |
@@ -239,7 +239,7 @@ Estimated Time: 7-8 Hours
 - [x] Add typed ping/pong connection verification.
 - [x] Add origin, transport, heartbeat and connection limits.
 - [x] Integrate Socket.IO into graceful shutdown.
-- [ ] Implement socket authentication.
+- [x] Authenticate signed-in sockets and preserve guest viewing.
 - [x] Implement match-specific rooms.
 - [x] Implement room join and leave.
 - [x] Broadcast match state.
@@ -247,7 +247,7 @@ Estimated Time: 7-8 Hours
 - [x] Broadcast score updates.
 - [x] Implement sequence-based event recovery.
 - [x] Handle socket disconnections.
-- [ ] Validate socket payloads.
+- [x] Validate socket payloads and guard missing acknowledgement callbacks.
 
 ## Session 2 - Frontend Dashboard
 
@@ -286,13 +286,48 @@ The viewer marks stale scores and offers Retry when recovery fails.
 
 ## Testing
 
-- [ ] Open multiple browser tabs.
-- [ ] Verify consistent live scores.
-- [ ] Test separate match rooms.
+- [x] Open two independent browser viewers (headless Chrome at 375 and 1280 CSS pixels).
+- [x] Verify consistent live scores.
+- [x] Test separate match rooms.
 - [x] Disconnect and reconnect a client.
 - [x] Verify missed-event recovery.
 - [x] Verify duplicate event prevention in hook tests.
 - [x] Test frontend production build.
+
+## Step 8 - Final Integration Testing and Documentation
+
+Verified on 25 December 2026 using an isolated local MongoDB replica set.
+
+- [x] Verify admin login, authorization, scheduled start, pause, resume,
+  innings transition, completion and persisted T20 history.
+- [x] Compare two clients' delivery order, totals, commentary and result
+  against MongoDB. Verify rollback when delivery insertion fails.
+- [x] Check automatic reconnect, snapshot reconciliation, manual retry,
+  stale requests, duplicate delivery handling and listener cleanup.
+- [x] Check API collection routes, JSON bodies and variable references.
+- [x] Run 73 backend tests and 61 frontend tests, both TypeScript checks,
+  frontend ESLint and both production builds.
+
+## Step 9 - Socket.IO Authentication and Authorization
+
+- [x] Preserve public match viewing without credentials. Reject invalid
+  credentials before accepting the socket.
+- [x] Verify access JWTs with the existing REST utility. Load the account
+  role from MongoDB and attach a minimal typed identity.
+- [x] Add event authorization guards and server-managed private user rooms.
+- [x] Reconnect on login, account switch, logout and expiry. Recover
+  missed public deliveries and prevent duplicate subscriptions.
+- [x] Verify guest, fan and admin clients in the same deterministic T20.
+- [x] Verify tampering, expired credentials, spoofed roles, insufficient
+  permissions, private room isolation and session cleanup.
+- [x] Run 85 backend and 66 frontend tests, TypeScript checks, frontend
+  ESLint and both production builds. The backend suite includes 28 socket
+  tests and 9 REST integration tests.
+
+Day 3 is complete. Match control remains admin-only through REST.
+There is no refresh endpoint. Expired sessions return to guest viewing
+until the next login. See the [socket contract](socket-api.md) and
+[test setup](../README.md#isolated-test-setup).
 
 ## Copilot Prompt
 
@@ -300,7 +335,7 @@ Inspect the existing match engine and frontend.
 
 Implement Day 3 only.
 
-Integrate Socket.IO with authenticated match-specific rooms.
+Keep match rooms public and authenticate signed-in Socket.IO viewers.
 
 Create a responsive live match dashboard with scorecards,
 recent deliveries and ball-by-ball commentary.

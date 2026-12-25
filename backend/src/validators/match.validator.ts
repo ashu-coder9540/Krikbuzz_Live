@@ -1,7 +1,7 @@
 import mongoose from 'mongoose'
 import { z } from 'zod'
 
-const objectIdSchema = z.string().refine(
+const objectIdSchema = z.string().toLowerCase().refine(
   (value) => mongoose.Types.ObjectId.isValid(value),
   'A valid MongoDB ObjectId is required',
 )

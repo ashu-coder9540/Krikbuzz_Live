@@ -3,6 +3,7 @@ import { Server } from 'socket.io'
 import { z } from 'zod'
 import { env } from '../config/env.js'
 import { Match } from '../models/match.model.js'
+import { authenticateSocket, bindSocketSession, type SocketUser } from './socket-auth.js'
 import { matchRoomName, normalizeMatchId } from './match-room.js'
 import type {
   MatchBallPayload,
@@ -62,6 +63,7 @@ export interface ClientToServerEvents {
 }
 
 export interface ServerToClientEvents {
+  'auth:expired': () => void
   'connection:ready': (payload: { serverTimestamp: string }) => void
   'match:score:update': (payload: MatchScoreUpdatePayload) => void
   'match:ball': (payload: MatchBallPayload) => void
@@ -80,6 +82,7 @@ export interface ServerToClientEvents {
 export interface InterServerEvents {}
 
 export interface SocketData {
+  user: SocketUser | null
   connectedAt: string
   matchSubscriptions: Set<string>
   matchJoinPromises: Map<string, Promise<MatchJoinResult>>
@@ -156,6 +159,10 @@ export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketSe
       methods: ['GET', 'POST'],
     },
     transports: ['polling', 'websocket'],
+    allowRequest: (request, done) => {
+      const origin = request.headers.origin
+      done(null, origin === undefined || origins.includes(origin))
+    },
     allowEIO3: false,
     maxHttpBufferSize: 1_000_000,
     pingInterval: env.SOCKET_PING_INTERVAL_MS,
@@ -163,7 +170,7 @@ export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketSe
   })
 
   server.use((socket, next) => {
-    if (server.engine.clientsCount >= env.SOCKET_MAX_CONNECTIONS) {
+    if (server.engine.clientsCount > env.SOCKET_MAX_CONNECTIONS) {
       next(new Error('Too many active connections'))
       return
     }
@@ -177,13 +184,17 @@ export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketSe
     next()
   })
 
+  server.use(authenticateSocket)
   server.on('connection', (socket) => {
+    bindSocketSession(socket)
+    if (!socket.connected) return
     console.info(`Socket connected: ${socket.id}`)
     socket.emit('connection:ready', {
       serverTimestamp: socket.data.connectedAt,
     })
 
     socket.on('connection:ping', (acknowledge) => {
+      if (typeof acknowledge !== 'function') return
       acknowledge({
         ok: true,
         serverTimestamp: new Date().toISOString(),
@@ -208,6 +219,7 @@ export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketSe
     }
 
     socket.on('match:join', async (payload, acknowledge) => {
+      if (typeof acknowledge !== 'function') return
       if (isRateLimited('match:join')) {
         acknowledge(errorAck(
           'RATE_LIMITED',
@@ -276,11 +288,10 @@ export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketSe
           await socket.join(room)
           socket.data.matchSubscriptions.add(matchId)
           return { success: true }
-        } catch (error) {
+        } catch {
           console.error('Match join failed', {
             socketId: socket.id,
             matchId,
-            error: error instanceof Error ? error.message : 'Unknown error',
           })
           return { success: false, code: 'INTERNAL_ERROR', message: 'Unable to join match room' }
         }
@@ -298,6 +309,7 @@ export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketSe
     })
 
     socket.on('match:leave', async (payload, acknowledge) => {
+      if (typeof acknowledge !== 'function') return
       if (isRateLimited('match:leave')) {
         acknowledge(errorAck(
           'RATE_LIMITED',
@@ -336,6 +348,7 @@ export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketSe
 
     if (env.NODE_ENV === 'test') {
       socket.on('test:room-broadcast', (payload, acknowledge) => {
+        if (typeof acknowledge !== 'function') return
         const parsed = testBroadcastPayloadSchema.safeParse(payload)
         if (!parsed.success) {
           acknowledge(testErrorAck(

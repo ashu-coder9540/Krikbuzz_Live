@@ -39,6 +39,7 @@ api.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       error.config?.authTokenAttached &&
+      error.config.headers.get('Authorization') === `Bearer ${tokenStorage.get()}` &&
       !authEntryPattern.test(requestUrl)
     ) {
       tokenStorage.clear()

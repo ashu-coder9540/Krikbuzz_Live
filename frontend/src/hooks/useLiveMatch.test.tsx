@@ -30,6 +30,7 @@ const fake = vi.hoisted(() => {
     }
   }
   return Object.assign(new Events(), {
+    auth: {} as Record<string, unknown> | ((send: (auth: unknown) => void) => void),
     io: new Events(), active: false, connected: false,
     timeout: vi.fn().mockReturnThis(), emit: vi.fn(), emitWithAck: vi.fn(),
     connect: vi.fn(), disconnect: vi.fn(),
@@ -60,7 +61,7 @@ const ball = (sequenceNumber: number) => ({
 const score = { ...ball(1), status: 'live', score: { runs: 4, wickets: 1, overs: 0.1 } }
 
 function wrapper({ children }: PropsWithChildren) {
-  return <StrictMode><SocketProvider>{children}</SocketProvider></StrictMode>
+  return <StrictMode><AuthProvider><SocketProvider>{children}</SocketProvider></AuthProvider></StrictMode>
 }
 
 function connect() {
@@ -74,7 +75,10 @@ function drop() {
 const get = vi.spyOn(api, 'get')
 beforeEach(() => {
   fake.connect.mockImplementation(() => { fake.active = true; connect() })
-  fake.disconnect.mockImplementation(() => { fake.active = fake.connected = false })
+  fake.disconnect.mockImplementation(() => {
+    fake.active = false
+    if (fake.connected) drop()
+  })
   fake.emitWithAck.mockImplementation(async (_, data) => ({ success: true, data }))
   get.mockResolvedValue(summary())
 })
@@ -282,7 +286,7 @@ describe('live match integration', () => {
     const user = { id, role: 'user', name: 'Fan' }
     get.mockResolvedValueOnce({ data: { data: { user } } })
     const hook = renderHook(() => ({ auth: useAuth(), live: useSocket() }), {
-      wrapper: ({ children }) => wrapper({ children: <AuthProvider>{children}</AuthProvider> }),
+      wrapper,
     })
     await act(async () => {})
     act(() => fake.fire('connect_error', new Error('offline')))
@@ -303,7 +307,7 @@ describe('live match integration', () => {
   })
 
   it('renders the public page inside AuthProvider and updates without refresh', async () => {
-    render(<AuthProvider><LiveMatchTestPage /></AuthProvider>, { wrapper })
+    render(<LiveMatchTestPage />, { wrapper })
     await act(async () => {})
     expect(screen.getByText('Live updates connected')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Match ID'), { target: { value: id } })
@@ -320,7 +324,131 @@ function history(after: number, count: number) {
   return { data: { data: { items, pagination: { nextAfterSequence: after + count, hasMore: true } } } }
 }
 
+describe('socket identity changes', () => {
+  function credentials() {
+    let current: unknown = fake.auth
+    if (typeof fake.auth === 'function') fake.auth(value => { current = value })
+    return current
+  }
+
+  async function viewer() {
+    const hook = renderHook(() => ({ auth: useAuth(), room: useLiveMatch(id), connection: useSocket() }), { wrapper })
+    await act(async () => {})
+    return hook.result
+  }
+
+  it('waits for REST session restoration before the first handshake', async () => {
+    tokenStorage.set('fixture')
+    let restore!: () => void
+    const pending = new Promise<void>(resolve => { restore = resolve })
+    get.mockImplementationOnce(async () => {
+      await pending
+      return { data: { data: { user: { id, role: 'user' } } } }
+    })
+    const result = await viewer()
+    expect(result.current.connection.status).toBe('connecting')
+    expect(fake.connect).not.toHaveBeenCalled()
+    await act(async () => restore())
+    expect(fake.connect).toHaveBeenCalledOnce()
+    expect(credentials()).toEqual({ token: 'fixture' })
+    expect(result.current.room.subscriptionStatus).toBe('subscribed')
+  })
+
+  it('ignores a late REST 401 from a previous account', async () => {
+    tokenStorage.set('old-session')
+    await expect(api.request({
+      url: '/auth/me',
+      adapter: async config => {
+        tokenStorage.set('new-session')
+        throw Object.assign(new Error('Expired'), { config, response: { status: 401 } })
+      },
+    })).rejects.toThrow('Expired')
+    expect(tokenStorage.get()).toBe('new-session')
+  })
+
+  it('reauthenticates on login, account switch and logout while recovering public history', async () => {
+    const result = await viewer()
+    expect(credentials()).toEqual({})
+    expect(result.current.room.subscriptionStatus).toBe('subscribed')
+    const post = vi.spyOn(api, 'post')
+    try {
+      for (const account of [id, other]) {
+        const user = { id: account, role: 'user', name: 'Fan' }
+        post.mockResolvedValueOnce({ data: { data: { user, accessToken: 'fixture-' + account } } })
+        await act(async () => result.current.auth.login({ email: 'fan@example.com', password: 'fixture' }))
+        expect(credentials()).toEqual({ token: 'fixture-' + account })
+        expect(result.current.room.subscriptionStatus).toBe('subscribed')
+      }
+    } finally {
+      post.mockRestore()
+    }
+    expect(fake.connect).toHaveBeenCalledTimes(3)
+    tokenStorage.set('replacement')
+    expect(credentials()).toEqual({ token: 'replacement' })
+    get.mockResolvedValueOnce(summary(id, 2)).mockImplementationOnce(() => new Promise(() => {}))
+    await act(async () => { drop(); connect() })
+    const pending = get.mock.calls.at(-1)?.[1]?.signal
+    expect(result.current.room.syncStatus).toBe('synchronizing')
+    get.mockResolvedValueOnce(summary(id, 3)).mockResolvedValueOnce(history(0, 3))
+    await act(async () => result.current.auth.logout())
+    expect(pending?.aborted).toBe(true)
+    expect(credentials()).toEqual({})
+    expect(result.current.room.match?.lastContiguousSequence).toBe(3)
+    expect(result.current.room.syncStatus).toBe('recovered')
+    expect(fake.connect).toHaveBeenCalledTimes(4)
+    expect(fake.handlers.get('match:ball')?.size).toBe(1)
+    expect(fake.handlers.get('auth:expired')?.size).toBe(1)
+  })
+
+  it.each(['expired', 'rejected'])('clears %s credentials and reconnects once as a guest', async reason => {
+    tokenStorage.set('fixture')
+    get.mockResolvedValueOnce({ data: { data: { user: { id, role: 'user' } } } })
+    const result = await viewer()
+    expect(credentials()).toEqual({ token: 'fixture' })
+    await act(async () => {
+      if (reason === 'expired') fake.fire('auth:expired')
+      else fake.fire('connect_error', { data: { code: 'UNAUTHORIZED' } })
+    })
+    expect(result.current.auth.isAuthenticated).toBe(false)
+    expect(tokenStorage.get()).toBeNull()
+    expect(credentials()).toEqual({})
+    expect(result.current.connection.sessionExpired).toBe(true)
+    expect(result.current.room.subscriptionStatus).toBe('subscribed')
+    expect(fake.connect).toHaveBeenCalledTimes(2)
+    await act(async () => fake.fire('connect_error', { data: { code: 'UNAUTHORIZED' } }))
+    expect(fake.connect).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('room recovery', () => {
+  it('recovers across the innings break and a missed match completion', async () => {
+    const { result } = await live()
+    const chase = summary(id, 2)
+    Object.assign(chase.data.data.summary, { currentInnings: 2, matchVersion: 4 })
+    const page = history(0, 2)
+    page.data.data.items[1].inningsNumber = 2
+    chase.data.data.summary.recentDeliveries[0].inningsNumber = 2
+    get.mockResolvedValueOnce(chase).mockResolvedValueOnce(page)
+    act(drop)
+    await act(async () => connect())
+    expect(result.current.match).toMatchObject({ currentInnings: 2, lastContiguousSequence: 2 })
+    const final = summary(id, 3)
+    Object.assign(final.data.data.summary, {
+      status: 'completed', currentInnings: null, matchVersion: 5,
+      result: { type: 'win', winner: { id: 'a' }, summary: 'India won' },
+    })
+    final.data.data.summary.recentDeliveries[0].inningsNumber = 2
+    const tail = history(2, 1)
+    tail.data.data.items[0].inningsNumber = 2
+    get.mockResolvedValueOnce(final).mockResolvedValueOnce(tail)
+    act(drop)
+    await act(async () => connect())
+    expect(result.current.syncStatus).toBe('recovered')
+    expect(result.current.match).toMatchObject({ status: 'completed', currentInnings: null,
+      result: { winnerTeamId: 'a', summary: 'India won' } })
+    expect(result.current.match?.history.map(row => row.eventId)).toEqual(['e1', 'e2', 'e3'])
+  })
+
   it('waits for a missing companion ball then recovers an isolated score', async () => {
     vi.useFakeTimers()
     const { result } = await live()

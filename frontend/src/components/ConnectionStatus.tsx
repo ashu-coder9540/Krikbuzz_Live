@@ -13,12 +13,12 @@ const labels = {
 }
 
 export default function ConnectionStatus({ sync }: { sync?: SyncStatus }) {
-  const { socket, status, error } = useSocket()
+  const { socket, status, error, sessionExpired } = useSocket()
   const [label, color] = labels[status === 'connected' && sync && sync !== 'idle' ? sync : status]
   return (
     <span role="status" className={'inline-flex items-center gap-2 text-sm ' + color}>
       <span aria-hidden="true" className="size-2 rounded-full bg-current" />
-      {label}{error && ' · ' + error}
+      {label}{sessionExpired && ' (session expired, viewing as guest)'}{error && ' · ' + error}
       {(status === 'error' || status === 'disconnected') &&
         <button className="min-h-11 underline" onClick={() => socket.connect()}>Retry</button>}
     </span>

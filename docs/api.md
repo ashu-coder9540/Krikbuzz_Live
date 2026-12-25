@@ -34,6 +34,18 @@ For protected routes, send:
 Authorization: Bearer <access-token>
 ```
 
+Registration and login return `data.accessToken`. The same access token
+can authenticate a Socket.IO connection through `auth.token`. Omit that
+property for anonymous public viewing. Keep the Bearer prefix on REST
+requests only. Never send credentials in query parameters. Use HTTPS and
+WSS in production.
+
+Access tokens expire according to `JWT_EXPIRES_IN` (default `1d`).
+There is no refresh endpoint. Sign in again after expiry. The browser
+clears the expired session and resumes public viewing. Match creation and
+lifecycle controls require the admin role. See the
+[socket authentication guide](socket-api.md#authentication-and-authorization-day-3-step-9).
+
 ## Teams
 
 ### List teams

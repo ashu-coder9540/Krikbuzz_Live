@@ -133,7 +133,10 @@ export type MatchEvent = {
 
 type ServerEvents = {
   [K in keyof Broadcasts]: (payload: Broadcasts[K]) => void
-} & { 'connection:ready': (data: { serverTimestamp: string }) => void }
+} & {
+  'connection:ready': (data: { serverTimestamp: string }) => void
+  'auth:expired': () => void
+}
 
 type Ack = { success: true; data: { matchId: string; room: string } }
   | { success: false; error: { code: string; message: string } }

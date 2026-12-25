@@ -1,4 +1,4 @@
-﻿{
+{
     "info":  {
                  "name":  "Krikbuzz Live",
                  "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
@@ -40,6 +40,28 @@
                          "key":  "teamBId",
                          "value":  ""
                      },
+                     { "key": "teamAPlayer01Id", "value": "" },
+                     { "key": "teamAPlayer02Id", "value": "" },
+                     { "key": "teamAPlayer03Id", "value": "" },
+                     { "key": "teamAPlayer04Id", "value": "" },
+                     { "key": "teamAPlayer05Id", "value": "" },
+                     { "key": "teamAPlayer06Id", "value": "" },
+                     { "key": "teamAPlayer07Id", "value": "" },
+                     { "key": "teamAPlayer08Id", "value": "" },
+                     { "key": "teamAPlayer09Id", "value": "" },
+                     { "key": "teamAPlayer10Id", "value": "" },
+                     { "key": "teamAPlayer11Id", "value": "" },
+                     { "key": "teamBPlayer01Id", "value": "" },
+                     { "key": "teamBPlayer02Id", "value": "" },
+                     { "key": "teamBPlayer03Id", "value": "" },
+                     { "key": "teamBPlayer04Id", "value": "" },
+                     { "key": "teamBPlayer05Id", "value": "" },
+                     { "key": "teamBPlayer06Id", "value": "" },
+                     { "key": "teamBPlayer07Id", "value": "" },
+                     { "key": "teamBPlayer08Id", "value": "" },
+                     { "key": "teamBPlayer09Id", "value": "" },
+                     { "key": "teamBPlayer10Id", "value": "" },
+                     { "key": "teamBPlayer11Id", "value": "" },
                      {
                          "key":  "matchId",
                          "value":  ""
@@ -121,7 +143,7 @@
                                                       "url":  "{{baseUrl}}/api/auth/login",
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\\n  \\\"email\\\": \\\"{{adminEmail}}\\\",\\n  \\\"password\\\": \\\"{{adminPassword}}\\\"\\n}"
+                                                                   "raw":  "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
                                                                }
                                                   }
                                   }
@@ -187,7 +209,7 @@
                                                       "url":  "{{baseUrl}}/api/matches",
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n  \"title\": \"India vs Australia\",\n  \"teamAId\": \"{{teamAId}}\",\n  \"teamBId\": \"{{teamBId}}\",\n  \"teamAPlayingXI\": [],\n  \"teamBPlayingXI\": [],\n  \"format\": \"T20\",\n  \"venue\": \"Test Stadium\",\n  \"scheduledAt\": \"2026-12-23T14:00:00.000Z\",\n  \"simulationEnabled\": true,\n  \"toss\": {\n    \"tossWinnerId\": \"{{teamAId}}\",\n    \"tossDecision\": \"bat\"\n  }\n}"
+                                                                   "raw":  "{\n  \"title\": \"India vs Australia\",\n  \"teamAId\": \"{{teamAId}}\",\n  \"teamBId\": \"{{teamBId}}\",\n  \"teamAPlayingXI\": [\"{{teamAPlayer01Id}}\", \"{{teamAPlayer02Id}}\", \"{{teamAPlayer03Id}}\", \"{{teamAPlayer04Id}}\", \"{{teamAPlayer05Id}}\", \"{{teamAPlayer06Id}}\", \"{{teamAPlayer07Id}}\", \"{{teamAPlayer08Id}}\", \"{{teamAPlayer09Id}}\", \"{{teamAPlayer10Id}}\", \"{{teamAPlayer11Id}}\"],\n  \"teamBPlayingXI\": [\"{{teamBPlayer01Id}}\", \"{{teamBPlayer02Id}}\", \"{{teamBPlayer03Id}}\", \"{{teamBPlayer04Id}}\", \"{{teamBPlayer05Id}}\", \"{{teamBPlayer06Id}}\", \"{{teamBPlayer07Id}}\", \"{{teamBPlayer08Id}}\", \"{{teamBPlayer09Id}}\", \"{{teamBPlayer10Id}}\", \"{{teamBPlayer11Id}}\"],\n  \"format\": \"T20\",\n  \"venue\": \"Test Stadium\",\n  \"scheduledAt\": \"2026-12-23T14:00:00.000Z\",\n  \"simulationEnabled\": true,\n  \"toss\": {\n    \"tossWinnerId\": \"{{teamAId}}\",\n    \"tossDecision\": \"bat\"\n  }\n}"
                                                                }
                                                   }
                                   },
@@ -316,7 +338,7 @@
                  },
                  {
                      "name":  "Commentary",
-                     "item":  {
+                     "item":  [{
                                   "name":  "Get match commentary (sequence cursor)",
                                   "event":  [
                                                 {
@@ -334,7 +356,7 @@
                                                   "method":  "GET",
                                                   "url":  "{{baseUrl}}/api/matches/{{matchId}}/commentary?afterSequence=0\u0026limit=50"
                                               }
-                              }
+                              }]
                  },
                  {
                      "name":  "Negative Testing",
@@ -352,7 +374,7 @@
                                                       "url":  "{{baseUrl}}/api/auth/login",
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\\n  \\\"email\\\": \\\"nobody@example.invalid\\\",\\n  \\\"password\\\": \\\"WrongPassword123!\\\"\\n}"
+                                                                   "raw":  "{\n  \"email\": \"nobody@example.invalid\",\n  \"password\": \"WrongPassword123!\"\n}"
                                                                }
                                                   }
                                   },

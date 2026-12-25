@@ -16,6 +16,7 @@ interface SimulationEntry {
 
 export class SimulationManager {
   private readonly entries = new Map<string, SimulationEntry>()
+  private readonly starting = new Set<string>()
 
   constructor(
     private readonly persistence: MatchPersistenceService,
@@ -40,6 +41,20 @@ export class SimulationManager {
   }
 
   async start(matchId: string): Promise<boolean> {
+    return this.startOnce(matchId, () => this.startPersisted(matchId))
+  }
+
+  private async startOnce(matchId: string, run: () => Promise<boolean>): Promise<boolean> {
+    if (this.starting.has(matchId)) return false
+    this.starting.add(matchId)
+    try {
+      return await run()
+    } finally {
+      this.starting.delete(matchId)
+    }
+  }
+
+  private async startPersisted(matchId: string): Promise<boolean> {
     const existing = this.entries.get(matchId)
     if (existing?.running) return false
 
@@ -60,19 +75,13 @@ export class SimulationManager {
       breakTimer: null,
       inFlight: null,
     }
-    this.entries.set(matchId, entry)
-
     const latest = await this.persistence.loadMatch(matchId)
-    if (!latest) {
-      this.entries.delete(matchId)
-      return false
-    }
+    if (!latest || (latest.status !== 'live' && latest.status !== 'innings_break')) return false
+    this.entries.set(matchId, entry)
     if (latest.status === 'innings_break') {
       this.scheduleInningsBreak(entry)
-    } else if (latest.status === 'live') {
-      this.scheduleNextDelivery(entry)
     } else {
-      entry.running = false
+      this.scheduleNextDelivery(entry)
     }
     return true
   }
@@ -88,14 +97,19 @@ export class SimulationManager {
     this.clearEntryTimers(entry)
     await entry.inFlight
     await this.persistence.pauseMatch(matchId)
+    if (this.entries.get(matchId) === entry) this.entries.delete(matchId)
   }
 
   async resume(matchId: string): Promise<boolean> {
+    return this.startOnce(matchId, () => this.resumePersisted(matchId))
+  }
+
+  private async resumePersisted(matchId: string): Promise<boolean> {
     const existing = this.entries.get(matchId)
     if (existing?.running) return false
 
     const resumed = await this.persistence.resumeMatch(matchId)
-    if (!resumed) return false
+    if (!resumed || (resumed.status !== 'live' && resumed.status !== 'innings_break')) return false
 
     const entry: SimulationEntry = {
       matchId,
@@ -158,8 +172,7 @@ export class SimulationManager {
         try {
           const committed = await this.getSimulator().runOneDelivery(entry.matchId)
           if (!entry.running || entry.generation !== generation) return
-          if (!committed) return
-          if (committed.matchCompleted) {
+          if (!committed || committed.matchCompleted) {
             entry.running = false
             this.clearEntryTimers(entry)
             this.entries.delete(entry.matchId)
@@ -206,6 +219,9 @@ export class SimulationManager {
             matchId: entry.matchId,
             error,
           })
+          if (entry.running && entry.generation === generation) {
+            this.scheduleInningsBreak(entry)
+          }
         }
       })()
       entry.inFlight = transition
