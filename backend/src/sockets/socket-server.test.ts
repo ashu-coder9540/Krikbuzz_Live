@@ -318,6 +318,31 @@ describe('Socket.IO server setup', () => {
     })
   })
 
+  it('lets a subscribed client reconnect and rejoin after graceful shutdown', async () => {
+    const matchId = '507f1f77bcf86cd799439011'
+    mockExistingMatches([matchId])
+    const url = await listen()
+    const client = createSocketClient(url, {
+      transports: ['websocket'], reconnectionDelay: 50, autoConnect: false,
+    })
+    clients.push(client)
+    const connected = () => new Promise<void>(resolve => client.once('connect', resolve))
+    const initial = connected()
+    client.connect()
+    await initial
+    expect(await emitAck(client, 'match:join', { matchId })).toMatchObject({ success: true })
+    const disconnected = new Promise<void>(resolve => client.once('disconnect', () => resolve()))
+    const recovered = connected()
+    await closeSocketServer()
+    await disconnected
+    expect(client.active).toBe(true)
+    httpServer = createServer(app)
+    initializeSocketServer(httpServer)
+    httpServer.listen(Number(new URL(url).port), '127.0.0.1')
+    await recovered
+    expect(await emitAck(client, 'match:join', { matchId })).toMatchObject({ success: true })
+  })
+
   it('closes the socket server and is safe to close twice', async () => {
     await listen()
     await closeSocketServer()

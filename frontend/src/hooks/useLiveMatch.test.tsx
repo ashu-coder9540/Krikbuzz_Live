@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SocketProvider } from '../context/SocketProvider'
 import { AuthProvider } from '../context/AuthContext'
 import { api } from '../services/api'
+import { socketOrigin } from '../services/endpoints'
+import ConnectionStatus from '../components/ConnectionStatus'
 import LiveMatchTestPage from '../pages/LiveMatchTestPage'
 import { useLiveMatch } from './useLiveMatch'
 import { useSocket } from './useSocket'
@@ -123,8 +125,34 @@ describe('live match integration', () => {
   })
 
   it('initializes once with automatic connection disabled', () => {
-    expect(initializations).toEqual([[expect.any(String),
+    expect(initializations).toEqual([[socketOrigin(api.defaults.baseURL!, import.meta.env.VITE_SOCKET_URL),
       expect.objectContaining({ autoConnect: false, reconnection: true })]])
+  })
+
+  it('uses the backend origin for sockets and respects same-origin proxies and overrides', () => {
+    expect(socketOrigin('http://localhost:5000/api')).toBe('http://localhost:5000')
+    expect(socketOrigin('https://api.example.org/v1/api', ' ')).toBe('https://api.example.org')
+    expect(socketOrigin('/api')).toBe(window.location.origin)
+    expect(socketOrigin('/api', 'https://live.example.org/')).toBe('https://live.example.org')
+  })
+
+  it('rejoins once on manual retry after automatic retries are exhausted', async () => {
+    function LiveStatus() {
+      useLiveMatch(id)
+      return <ConnectionStatus />
+    }
+    render(<LiveStatus />, { wrapper })
+    await act(async () => {})
+    act(() => {
+      drop()
+      fake.io.fire('reconnect_failed')
+    })
+    expect(screen.getByText(/Automatic retries exhausted/)).toBeTruthy()
+    fake.connect.mockClear()
+    fake.emitWithAck.mockClear()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry' })) })
+    expect(fake.connect).toHaveBeenCalledTimes(1)
+    expect(fake.emitWithAck).toHaveBeenCalledExactlyOnceWith('match:join', { matchId: id })
   })
 
   it('connects once in StrictMode, joins and loads one REST snapshot', async () => {

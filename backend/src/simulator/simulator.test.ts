@@ -160,6 +160,9 @@ describe('simulation manager lifecycle', () => {
     expect(second).toBe(false)
     expect(manager.isRunning('507f1f77bcf86cd799439011')).toBe(true)
     await manager.stopAll()
+    expect(manager.isRunning(livePersistedMatch._id)).toBe(false)
+    expect(persistence.pauseMatch).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('does not start paused, completed or cancelled matches', async () => {

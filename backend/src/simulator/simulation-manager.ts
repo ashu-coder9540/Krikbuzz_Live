@@ -90,14 +90,7 @@ export class SimulationManager {
 
   async pause(matchId: string): Promise<void> {
     const entry = this.entries.get(matchId)
-    if (!entry) {
-      await this.persistence.pauseMatch(matchId)
-      return
-    }
-    entry.running = false
-    entry.generation += 1
-    this.clearEntryTimers(entry)
-    await entry.inFlight
+    if (entry) await this.stopScheduler(entry)
     await this.persistence.pauseMatch(matchId)
     if (this.entries.get(matchId) === entry) this.entries.delete(matchId)
   }
@@ -131,21 +124,22 @@ export class SimulationManager {
   }
 
   async stop(matchId: string): Promise<void> {
-    const entry = this.entries.get(matchId)
-    if (entry) {
-      entry.running = false
-      entry.generation += 1
-      this.clearEntryTimers(entry)
-      await entry.inFlight
-    }
-    await this.persistence.pauseMatch(matchId)
-    this.entries.delete(matchId)
+    await this.pause(matchId)
+  }
+
+  private async stopScheduler(entry: SimulationEntry): Promise<void> {
+    entry.running = false
+    entry.generation += 1
+    this.clearEntryTimers(entry)
+    await entry.inFlight
   }
 
   async stopAll(): Promise<void> {
-    await Promise.all(
-      Array.from(this.entries.keys()).map((matchId) => this.stop(matchId)),
-    )
+    // Process shutdown must leave live and innings-break matches recoverable.
+    await Promise.all(Array.from(this.entries.values(), async entry => {
+      await this.stopScheduler(entry)
+      if (this.entries.get(entry.matchId) === entry) this.entries.delete(entry.matchId)
+    }))
   }
 
   async recoverPersistedMatches(): Promise<number> {

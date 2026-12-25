@@ -9,6 +9,15 @@ export const simulationManager = new SimulationManager(
   new MatchPersistenceService(),
   new NormalRandomGenerator(),
   (event) => {
+    if (event.type === 'simulation.error') {
+      const error = event.error
+      const duplicate = typeof error === 'object' && error !== null && 'code' in error && error.code === 11000
+      console.error('Simulation tick failed', {
+        matchId: event.matchId,
+        reason: duplicate ? 'duplicate key' : 'simulation error',
+      })
+      return
+    }
     settlementWorker.signal(event)
     matchBroadcaster.publish(event)
   },

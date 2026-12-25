@@ -1,4 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { apiBaseUrl } from './endpoints'
 import { notifySessionExpired, tokenStorage } from '../utils/tokenStorage'
 import type { ApiErrorResponse } from '../types/auth.types'
 
@@ -11,7 +12,7 @@ declare module 'axios' {
 const authEntryPattern = /\/auth\/(login|register)\/?$/
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api',
+  baseURL: apiBaseUrl,
   timeout: 10_000,
   headers: {
     'Content-Type': 'application/json',

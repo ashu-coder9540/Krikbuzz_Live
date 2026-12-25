@@ -123,6 +123,21 @@ it('admits exactly once per owner, rolls back duplicate increments and hides oth
   })
 })
 
+it('opens the next ball on the admission clock despite application clock skew', async () => {
+  const localTime = Date.now()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(localTime + 60_000)
+    await engine.startMatch(matchId)
+  } finally {
+    vi.useRealTimers()
+  }
+  const { serverTime, items } = (await list()).body.data
+  expect(items[0]).toMatchObject({ targetSequence: 1, available: true })
+  expect(Date.parse(items[0].opensAt)).toBeLessThanOrEqual(Date.parse(serverTime))
+  expect(Date.parse(items[0].closesAt) - Date.parse(items[0].opensAt)).toBe(7000)
+})
+
 it.each([-1, 1])('rejects outside the window (%i) even when stored OPEN', async direction => {
   const opensAt = new Date(Date.now() + direction * 60_000)
   await Window.collection.updateOne({ _id: new Types.ObjectId(opportunityId) },

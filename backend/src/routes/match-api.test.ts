@@ -109,7 +109,7 @@ describe('Match and Team REST API integration', () => {
     expect(missing.status).toBe(404)
   })
 
-  it('returns scorecard, summary, statistics, and commentary for a scheduled match', async () => {
+  it('returns scorecard, summary, statistics, and commentary for a scheduled match', async ({ onTestFinished }) => {
     const body = {
       title: 'Scheduled Statistics Test',
       teamAId,
@@ -127,6 +127,7 @@ describe('Match and Team REST API integration', () => {
       .send(body)
     expect(created.status).toBe(201)
     const scheduledMatchId = created.body.data.match._id as string
+    readModelIds.push(scheduledMatchId)
 
     const [scorecard, summary, statistics, commentary] = await Promise.all([
       request(app).get(`/api/matches/${scheduledMatchId}/scorecard`),
@@ -157,7 +158,6 @@ describe('Match and Team REST API integration', () => {
       hasMore: false,
     })
 
-    readModelIds.push(scheduledMatchId)
     const persistence = new MatchPersistenceService()
     const started = await persistence.startMatch(scheduledMatchId)
     expect(started?.status).toBe('live')
@@ -322,7 +322,10 @@ describe('Match and Team REST API integration', () => {
     )).toEqual([3, 4])
     expect(secondCommentaryPage.body.data.pagination.nextAfterSequence).toBe(4)
 
-    await BallEvent.create({
+    // Keep this deliberately inconsistent fixture out of simulator recovery
+    // even if the test process exits before suite teardown.
+    await Match.updateOne({ _id: scheduledMatchId }, { $set: { simulationEnabled: false } })
+    const marker = await BallEvent.create({
       matchId: scheduledMatchId,
       eventId: `uncommitted-event-${Date.now()}`,
       sequenceNumber: 5,
@@ -337,6 +340,9 @@ describe('Match and Team REST API integration', () => {
       isLegalDelivery: true,
       wicket: { isWicket: false },
       commentary: 'Uncommitted test event.',
+    })
+    onTestFinished(async () => {
+      await BallEvent.deleteOne({ _id: marker._id, matchId: scheduledMatchId })
     })
     const [afterCommittedCursor, statsAfterUncommittedInsert] = await Promise.all([
       request(app)

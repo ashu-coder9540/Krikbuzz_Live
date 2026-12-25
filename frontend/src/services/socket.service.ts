@@ -1,5 +1,6 @@
 import { tokenStorage } from '../utils/tokenStorage'
 import { io } from 'socket.io-client'
+import { apiBaseUrl, socketOrigin } from './endpoints'
 import type { LiveSocket } from '../types/socket.types'
 
 export function currentCredentials(send: (auth: { token?: string }) => void) {
@@ -7,7 +8,7 @@ export function currentCredentials(send: (auth: { token?: string }) => void) {
   send(token === null ? {} : { token })
 }
 
-export const socket: LiveSocket = io(import.meta.env.VITE_SOCKET_URL || window.location.origin, {
+export const socket: LiveSocket = io(socketOrigin(apiBaseUrl, import.meta.env.VITE_SOCKET_URL), {
   autoConnect: false,
   reconnection: true,
   reconnectionAttempts: 8,

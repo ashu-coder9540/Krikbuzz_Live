@@ -425,7 +425,8 @@ export async function closeSocketServer(): Promise<void> {
 
   const server = socketServer
   closePromise = new Promise<void>((resolve) => {
-    server.disconnectSockets(true)
+    // Let the transport close so clients can reconnect after a restart.
+    // An explicit namespace disconnect disables Socket.IO's automatic retry.
     server.close(() => resolve())
   })
 
