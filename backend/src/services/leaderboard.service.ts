@@ -14,6 +14,7 @@ interface Entry {
   totalPredictions: number
   correctPredictions: number
   incorrectPredictions: number
+  adjacentPredictions: number
   pendingPredictions: number
   voidPredictions: number
   rank: number
@@ -25,10 +26,12 @@ const count = (status: PredictionStatus) => ({
   $sum: { $cond: [{ $eq: ['$status', status] }, 1, 0] },
 })
 
-export async function leaderboard(target: Target, matchId?: string) {
-  const scope = matchId ? { matchId: new Types.ObjectId(matchId) } : {}
-  if (scope.matchId && !await Match.exists({ _id: scope.matchId })) {
-    throw new AppError('Match not found', 404)
+export async function leaderboard(target: Target, matchId?: string, competition = false) {
+  const match = matchId ? await Match.findById(matchId).select('demoCycle').lean() : null
+  if (matchId && !match) throw new AppError('Match not found', 404)
+  const scope = {
+    ...(match && { matchId: match._id }),
+    ...((competition || match?.demoCycle) && { predictionType: 'OVER_RUNS_BUCKET' }),
   }
 
   const personal = 'userId' in target
@@ -46,6 +49,7 @@ export async function leaderboard(target: Target, matchId?: string) {
     { $match: scope },
     { $group: {
       _id: '$userId', totalPredictions: { $sum: 1 },
+      adjacentPredictions: count('ADJACENT'),
       correctPredictions: count('CORRECT'), incorrectPredictions: count('INCORRECT'),
       pendingPredictions: count('PENDING'), voidPredictions: count('VOID'),
     } },
@@ -54,13 +58,14 @@ export async function leaderboard(target: Target, matchId?: string) {
       { $group: {
         _id: '$userId', totalPoints: { $sum: '$points' },
         lastAward: { $max: { $cond: [{ $gt: ['$points', 0] }, '$createdAt', null] } },
-        firstGrade: { $min: { $cond: [{ $in: ['$reason', ['CORRECT', 'INCORRECT']] },
+        firstGrade: { $min: { $cond: [{ $in: ['$reason', ['CORRECT', 'ADJACENT', 'INCORRECT']] },
           '$createdAt', null] } },
       } },
     ] } },
     { $group: {
       _id: '$_id', totalPoints: { $sum: '$totalPoints' },
       totalPredictions: { $sum: '$totalPredictions' },
+      adjacentPredictions: { $sum: '$adjacentPredictions' },
       correctPredictions: { $sum: '$correctPredictions' },
       incorrectPredictions: { $sum: '$incorrectPredictions' },
       pendingPredictions: { $sum: '$pendingPredictions' },
@@ -81,7 +86,7 @@ export async function leaderboard(target: Target, matchId?: string) {
         { $project: {
           _id: 0, userId: '$_id', displayName: { $ifNull: [{ $first: '$account.name' }, 'Former player'] },
           rank: 1, totalPoints: 1, totalPredictions: 1, correctPredictions: 1,
-          incorrectPredictions: 1, pendingPredictions: 1, voidPredictions: 1,
+          adjacentPredictions: 1, incorrectPredictions: 1, pendingPredictions: 1, voidPredictions: 1,
         } },
       ],
     } },
@@ -90,12 +95,12 @@ export async function leaderboard(target: Target, matchId?: string) {
     .readConcern('snapshot').allowDiskUse(true).option({ maxTimeMS: 5000 })
   const totalParticipants = result?.totals[0]?.participants ?? 0
   const items = (result?.items ?? []).map(entry => ({
-    ...entry, accuracyPercent: accuracyPercent(entry.correctPredictions, entry.incorrectPredictions),
+    ...entry, accuracyPercent: accuracyPercent(entry.correctPredictions, entry.incorrectPredictions + entry.adjacentPredictions),
   }))
   if (personal) {
     return { totalParticipants, entry: items[0] ?? {
       userId: target.userId, displayName: target.name, rank: null, totalPoints: 0,
-      totalPredictions: 0, correctPredictions: 0, incorrectPredictions: 0,
+      totalPredictions: 0, adjacentPredictions: 0, correctPredictions: 0, incorrectPredictions: 0,
       pendingPredictions: 0, voidPredictions: 0, accuracyPercent: 0,
     } }
   }

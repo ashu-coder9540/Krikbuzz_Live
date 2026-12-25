@@ -2,7 +2,7 @@
 
 **Day 4 Steps 1-6 | Predictions, settlement, leaderboards and fan UI**
 
-The MVP supports MATCH_WINNER and NEXT_BALL. See [requirements](requirements.md) M3 and M4, [REST contracts](api.md#prediction-apis) and [private socket events](socket-api.md#private-prediction-events). Section 9 describes how the backend computes standings. See [frontend synchronization](#frontend-synchronization) for client behavior.
+M4 requires OVER_RUNS_BUCKET. MATCH_WINNER and NEXT_BALL remain bonus games. See [requirements](requirements.md) M3 and M4, [REST contracts](api.md#prediction-apis) and [private socket events](socket-api.md#private-prediction-events). Section 9 describes how the backend computes standings. See [frontend synchronization](#frontend-synchronization) for client behavior.
 
 ## 1. Problem statement
 
@@ -24,15 +24,59 @@ Reuse the [cricket engine](cricket-engine-design.md), [REST authentication](api.
 
 ## 3. MVP scope
 
-M4 mandates prediction integrity and leaderboard behavior. The following prioritization reflects the approved hackathon scope. Exact categories and rewards remain configurable proposals.
+The competition contract takes precedence over the original optional four-band proposal.
 
 | Priority | Type | Allowed selection | Authoritative target |
 | --- | --- | --- | --- |
-| MVP | `MATCH_WINNER` | One of the two team IDs | Final Match result |
-| MVP | `NEXT_BALL` | `DOT`, `RUNS`, `BOUNDARY`, `WICKET`, `WIDE`, `NO_BALL` | One match-wide delivery sequence |
+| Mandatory | `OVER_RUNS_BUCKET` | `0-5`, `6-10`, `11+` | Six legal deliveries including all extras |
+| Bonus | `MATCH_WINNER` | One of the two team IDs | Final Match result |
+| Bonus | `NEXT_BALL` | `DOT`, `RUNS`, `BOUNDARY`, `WICKET`, `WIDE`, `NO_BALL` | One match-wide delivery sequence |
 | Optional | `TOSS_WINNER` | One of the two team IDs | A separately revealed and persisted toss winner |
-| Optional | `NEXT_OVER_RUNS` | `0_5`, `6_10`, `11_15`, `16_PLUS` | Total runs in a specified innings and over |
+| Inactive legacy proposal | `NEXT_OVER_RUNS` | `0_5`, `6_10`, `11_15`, `16_PLUS` | Total runs in a specified innings and over |
 | Optional | `WICKET_IN_OVER` | `YES` or `NO` | At least one team wicket in that over |
+
+### Competition over buckets
+
+| Pick / actual runs | 0-5 | 6-10 | 11+ |
+| --- | ---: | ---: | ---: |
+| 0-5 | 10 | 3 | 0 |
+| 6-10 | 3 | 10 | 3 |
+| 11+ | 0 | 3 | 10 |
+
+Use the [competition endpoints](api.md#competition-over-buckets). A physical
+Match identifies one cycle. The demo alias resolves at request time. The UI
+pins the Match ID on submission because identical innings and over numbers
+can recur after rollover. Public overs 1-20 map to stored indexes 0-19.
+
+- Open over 1 at innings start when possible. The first committed attempt
+  of each over opens the next eligible over. A wide can open that window.
+  No additional delay is introduced. Over 1 can be very brief and a running
+  match upgraded mid-over may need to reach the next opening transition.
+- Admission writes the same opportunity revision as the pre-simulation lock.
+  The unique match/key and user/opportunity indexes enforce one pick.
+  The first attempt locks even on a wide or no-ball. Pause or innings end
+  can close admission early. The 24-hour safety expiry bounds abandoned
+  windows. The UI displays the event cutoff instead of a speculative timer.
+- The worker checks the committed innings cursor, contiguous sequences and
+  six legal balls, summing totalRuns including illegal attempts. Missing
+  committed evidence requires investigation. Incomplete or unplayed targets
+  become VOID when the innings ends or a match is cancelled. Completed
+  overs keep their results. Scoring version 2 freezes 10 and 3 on opening.
+- Commit the grade and ledger entry together. The conditional PENDING
+  transition and unique predictionId protect retries and reconciliation.
+  Notify the owner and invalidate standings after commit. Filter both
+  aggregation branches by OVER_RUNS_BUCKET for the competition board.
+  Demo standings cover one cycle. Global totals include bonus predictions.
+
+**Isolated verification.** Follow the [test setup](../README.md#isolated-test-setup)
+and run npm test in each package. The M4 run passed 236 backend and 95
+frontend tests. The 9 integration and 29 socket checks are backend subsets.
+Seven local demo broadcasts yielded gaps of 2493, 2521, 2503, 2534, 2495
+and 2508 ms. These measurements cover one local run, not a load guarantee.
+Both collection templates returned 200, 200, 201, 409, 400, 409, 200, 200
+in the [manual workflow](thunder-client/README.md#m4---over-buckets)
+using a request harness. A 375 px browser run verified an adjacent result
+and 3 points with accelerated simulation.
 
 **Next-ball classification.** Apply the first matching rule. A team wicket wins precedence, then a wide, then a no-ball, then four or six off the bat, then zero total runs, then any other positive total. A no-ball with four off the bat is `NO_BALL`. A run-out on a wide is `WICKET`. Four byes are `RUNS`. Reject inconsistent evidence for investigation. Never classify from commentary text.
 
@@ -98,7 +142,7 @@ stateDiagram-v2
 
 An opportunity is effectively locked as soon as its deadline passes, even if the timer has not written `LOCKED`. Persist an early lock with its reason and time. `RESOLVED` fixes the winning option. Individual awards may still be processing. `VOID` fixes a reason and zero reward. Never reopen or retarget a key.
 
-A prediction stores `PENDING`, `CORRECT`, `INCORRECT` or `VOID`. Display `LOCKED` for pending entries when admission stops and “settling” while their opportunity has a result but grading is pending. A terminal grade is immutable. There is no independent lock flag per fan.
+A prediction stores `PENDING`, `CORRECT`, `ADJACENT`, `INCORRECT` or `VOID`. Display `LOCKED` for pending entries when admission stops and “settling” while their opportunity has a result but grading is pending. A terminal grade is immutable. There is no independent lock flag per fan.
 
 ## 6. Implemented database schemas
 
@@ -118,8 +162,8 @@ The models use the default Mongoose connection and named exports. Import each mo
 - Winner and toss options are two distinct lowercase 24-hex team IDs stored as selection strings. Other types require the complete distinct option set in section 3. Optional types have schema support only. A sequence identifies the attempted delivery even for wides and no-balls.
 - The opportunity snapshots a nonnegative integer reward and positive scoring version. The default version is 1. The approved ledger policy requires a positive reward for correct picks, so the configuration rejects nonpositive rewards for active types at startup.
 - Locked and resolved windows require a lock time and reason. A directly voided window can skip locking. Terminal windows require a resolution time and `READY` or `DONE`. A void requires a reason. A resolved outcome must belong to the offered options.
-- Predictions default to `PENDING` with zero points. Submission must precede the copied deadline. A terminal grade requires an evaluation time at or after submission. Correct and incorrect outcomes must respectively match and differ from the selection. Pending and void picks have no actual outcome. Only correct picks receive positive integer points.
-- Ledger reasons are `CORRECT`, `INCORRECT` and `VOID`. Only `CORRECT` accepts a positive safe integer. Other reasons require zero. The ledger requires an explicit scoring version and has a creation timestamp only. Application code must insert entries once and never update, replace or delete them.
+- Predictions default to `PENDING` with zero points. Submission must precede the copied deadline. A terminal grade requires an evaluation time at or after submission. Correct and incorrect outcomes must respectively match and differ from the selection. Pending and void picks have no actual outcome. Exact and adjacent picks receive positive integer points.
+- Ledger reasons are `CORRECT`, `ADJACENT`, `INCORRECT` and `VOID`. Exact and adjacent rewards require a positive safe integer. Other reasons require zero. The ledger requires an explicit scoring version and has a creation timestamp only. Application code must insert entries once and never update, replace or delete them.
 - Schemas reject unknown fields and omit version keys from JSON. Opportunity and prediction saves use optimistic concurrency. Map documents to explicit public or owner response fields before returning them. Section 8 links the current wire format.
 
 For a ball, retain `BallEvent.eventId` as evidence and verify the match and sequence. For match and toss results retain the Match version plus the normalized outcome. For completed overs retain the inclusive sequence range and final event ID. A locked window awaiting a future event has no settlement job yet. Terminal opportunities have `workStatus = READY` until all pending entries are processed, then `DONE`. Keep retries independent of the cricket status.
@@ -181,7 +225,8 @@ An ambiguous POST can be checked through owner history. A second POST cannot rep
 | Match winner | 100 |
 | Next ball | 10 |
 | Toss winner | 20 |
-| Next over runs | 25 |
+| M4 exact over bucket | 10 |
+| M4 adjacent over bucket | 3 |
 | Wicket in over | 30 |
 | Incorrect or void, all types | 0 |
 
@@ -189,9 +234,9 @@ Server configuration defines bounded, nonnegative integer values and a scoring v
 
 ### Leaderboard reads
 
-[Leaderboard service](../backend/src/services/leaderboard.service.ts) uses one MongoDB snapshot aggregation per read. Match routes check existence first. Both branches filter by the same match ID before grouping. Global reads omit that filter. The Prediction branch counts picks in all four states by user. The PointsLedger branch sums immutable credits and derives tie times per user. `$unionWith` combines those summaries, and a second group gives one row per participant. This avoids multiplying credits by prediction count. A missing ledger sum contributes zero. A ledger-only orphan does not create a participant.
+[Leaderboard service](../backend/src/services/leaderboard.service.ts) uses one MongoDB snapshot aggregation per read. Match routes check existence first. Both branches filter by the same match ID before grouping. Global reads omit that filter. The Prediction branch counts picks in all five states by user. The PointsLedger branch sums immutable credits and derives tie times per user. `$unionWith` combines those summaries, and a second group gives one row per participant. This avoids multiplying credits by prediction count. A missing ledger sum contributes zero. A ledger-only orphan does not create a participant.
 
-All participants with at least one prediction appear, including pending-only and void-only users. Accuracy is `100 * correct / (correct + incorrect)` rounded to two decimal places or 0 without graded picks. The prediction summary uses the same helper. Cancellation retains committed points. No match status hides activity.
+All participants with at least one prediction appear, including pending-only and void-only users. Accuracy is `100 * correct / (correct + incorrect + adjacent)` rounded to two decimal places or 0 without graded picks. The prediction summary uses the same helper. Cancellation retains committed points. No match status hides activity.
 
 MongoDB `$setWindowFields` assigns `$rank` by total points descending before pagination or personal filtering. Scores 500, 400, 400, 300 produce ranks 1, 2, 2, 4. Display ties sort by more correct picks, then earliest time reaching the current balance, then ascending user ID. Use the last positive award time for positive totals, the first graded entry for zero totals, and put accounts without a grade last within that tie. Display ordering never splits a shared rank.
 
@@ -219,7 +264,7 @@ Type names below are contract sketches. `Id` is a canonical ObjectId string, `In
 
 ```ts
 type CloseReason = 'deadline' | 'early' | 'void'
-type Grade = 'CORRECT' | 'INCORRECT' | 'VOID'
+type Grade = 'CORRECT' | 'ADJACENT' | 'INCORRECT' | 'VOID'
 type Scope = 'global' | 'match'
 ```
 

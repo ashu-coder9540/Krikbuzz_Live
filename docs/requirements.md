@@ -268,25 +268,22 @@ Acceptance criteria:
 
 ### M4 - Prediction System and Leaderboard
 
-Allow authenticated users to predict upcoming match events.
+Authenticated fans may submit one runs bucket per match cycle, innings
+and over. Use 1-based overs and buckets `0-5`, `6-10`, `11+`. Lock before
+the first delivery attempt, including wides and no-balls. Count all runs
+and extras through six legal deliveries. Award 10 for an exact bucket,
+3 for an adjacent bucket and 0 otherwise. Void incomplete overs for 0.
+The competition leaderboard includes only these picks. Match winner
+and next-ball predictions remain additional features.
 
-Proposed prediction options:
-
-- Dot ball.
-- Runs scored.
-- Boundary.
-- Wicket.
-- Match winner, if required.
-
-Verify exact prediction categories and scoring rules
-against the original challenge.
+See the [M4 API](api.md#competition-over-buckets).
 
 Each prediction should contain:
 
 - Prediction ID.
 - User ID.
 - Match ID.
-- Target event ID or sequence.
+- Target event ID, sequence or innings and over.
 - Selected prediction.
 - Submission timestamp.
 - Lock deadline.

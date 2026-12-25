@@ -12,11 +12,19 @@ export async function opportunities(matchId: string, signal: AbortSignal) {
   const start = Date.now()
   const { serverTime, items } = await read<{ serverTime: string; items: Opportunity[] }>(
     '/matches/' + encodeURIComponent(matchId) + '/prediction-opportunities', signal)
-  const window = items.find(item => item.available && item.status === 'OPEN' && item.matchId === matchId)
   const offset = Date.parse(serverTime) - start
-  if (!window || !Number.isFinite(offset) || Date.parse(window.opensAt) > Date.parse(serverTime)) return null
-  const deadline = Date.parse(window.closesAt) - offset
-  return Number.isFinite(deadline) ? { window, deadline } : null
+  return items.filter(item => item.available && item.status === 'OPEN' && item.matchId === matchId &&
+    Date.parse(item.opensAt) <= Date.parse(serverTime))
+    .map(window => ({ window, deadline: Date.parse(window.closesAt) - offset }))
+    .filter(item => Number.isFinite(item.deadline))
+}
+
+export async function submitBucket(offer: Opportunity, bucket: string, signal: AbortSignal) {
+  // Use the resolved cycle ID so a request in flight cannot roll into the next match.
+  const response = await api.post<ApiSuccessResponse<{ prediction: Prediction }>>(
+    '/matches/' + encodeURIComponent(offer.matchId) + '/predictions',
+    { innings: offer.innings, over: offer.over, bucket }, { signal })
+  return response.data.data.prediction
 }
 
 export async function submitPrediction(opportunityId: string, selection: string, signal: AbortSignal) {

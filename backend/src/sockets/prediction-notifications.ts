@@ -11,6 +11,9 @@ export interface PointsUpdate {
 }
 
 export interface Evaluation extends PointsUpdate {
+  innings?: number
+  over?: number
+  actualRuns?: number
   opportunityId: string
   predictionType: PredictionType
   selection: PredictionSelection
@@ -19,9 +22,11 @@ export interface Evaluation extends PointsUpdate {
 }
 
 // Socket.IO deduplicates viewers belonging to both rooms.
-export function invalidateLeaderboard(matchId: string) {
+export function invalidateLeaderboard(matchId: string, demo = false) {
   try {
-    tryGetSocketServer()?.to([matchRoomName(matchId), 'leaderboard:authenticated'])
+    const rooms = [matchRoomName(matchId), 'leaderboard:authenticated']
+    if (demo) rooms.push(matchRoomName('demo'))
+    tryGetSocketServer()?.to(rooms)
       .emit('leaderboard:updated', { matchId })
   } catch {
     console.warn('Leaderboard notification failed. Refresh standings over REST.')

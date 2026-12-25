@@ -1,5 +1,6 @@
 import mongoose, { Schema, type HydratedDocument } from 'mongoose'
 import { predictionStatuses, predictionTypes, type PredictionData } from '../types/prediction.types.js'
+import { gradeBucket, runBucket } from '../utils/over-bucket.js'
 import { validSelection } from '../validators/prediction.validator.js'
 
 export type PredictionDocument = HydratedDocument<PredictionData>
@@ -9,6 +10,9 @@ const schema = new Schema<PredictionData>({
   matchId: { type: Schema.Types.ObjectId, ref: 'Match', required: true, immutable: true },
   opportunityId: { type: Schema.Types.ObjectId, ref: 'PredictionOpportunity', required: true, immutable: true },
   predictionType: { type: String, enum: predictionTypes, required: true, immutable: true },
+  inningsNumber: { type: Number, enum: [1, 2], immutable: true },
+  overNumber: { type: Number, min: 0, max: 19, validate: Number.isSafeInteger, immutable: true },
+  actualRuns: { type: Number, min: 0, cast: false, validate: Number.isSafeInteger },
   targetSequence: { type: Number, cast: false, min: 1, validate: Number.isSafeInteger, immutable: true },
   selection: { type: String, cast: false, required: true, immutable: true },
   submittedAt: { type: Date, required: true, immutable: true, default: Date.now },
@@ -36,7 +40,19 @@ schema.pre('validate', function () {
   if (pending === (this.evaluatedAt != null) || (this.evaluatedAt && this.evaluatedAt < this.submittedAt)) {
     this.invalidate('evaluatedAt', 'Only final predictions require an evaluation at or after submission')
   }
-  if (correct || this.status === 'INCORRECT') {
+  const bucket = this.predictionType === 'OVER_RUNS_BUCKET'
+  const adjacent = this.status === 'ADJACENT'
+  if (bucket !== (this.inningsNumber != null) || bucket !== (this.overNumber != null)) {
+    this.invalidate('overNumber', 'Only over picks require innings and over')
+  }
+  const graded = correct || adjacent || this.status === 'INCORRECT'
+  if (bucket && graded) {
+    if (this.actualRuns == null || this.actualOutcome !== runBucket(this.actualRuns) ||
+        this.status !== gradeBucket(this.selection, this.actualOutcome)) {
+      this.invalidate('actualOutcome', 'Over runs and grade must agree')
+    }
+  } else if (this.actualRuns != null || adjacent) this.invalidate('actualRuns', 'Unexpected over result')
+  if (graded) {
     if (this.actualOutcome == null || !validSelection(this.predictionType, this.actualOutcome) ||
         (this.selection === this.actualOutcome) !== correct) {
       this.invalidate('actualOutcome', 'Outcome must agree with the selection and grade')
@@ -44,8 +60,8 @@ schema.pre('validate', function () {
   } else if (this.actualOutcome != null) {
     this.invalidate('actualOutcome', 'Pending and void predictions have no outcome')
   }
-  if (correct ? this.pointsAwarded <= 0 : this.pointsAwarded !== 0) {
-    this.invalidate('pointsAwarded', 'Only correct predictions receive positive points')
+  if (correct || adjacent ? this.pointsAwarded <= 0 : this.pointsAwarded !== 0) {
+    this.invalidate('pointsAwarded', 'Only correct or adjacent picks earn points')
   }
 })
 

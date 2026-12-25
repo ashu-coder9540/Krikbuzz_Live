@@ -365,8 +365,14 @@ feat: implement real-time cricket match centre
 - [x] Display Watch Live, simulated match status and score updates on Socket.IO.
 - [x] Verify the [cadence, rollover and restart](cricket-engine-design.md#always-live-demo).
 
-Native WebSocket replay, 50-client latency verification, competition over
-predictions, moderated chat and AI features remain separate work.
+## Revised Step 3 - M4 over predictions
+
+- [x] Offer one authenticated pick per over and lock before any attempt.
+- [x] Grade six legal balls including extras, settle 10/3/0 atomically and void incomplete overs.
+- [x] Show demo results and cycle-specific standings. Keep bonus rewards separate.
+- [x] Verify REST requests, socket updates and demo cadence. See [M4 checks](prediction-system-design.md#competition-over-buckets).
+
+Native WebSocket replay, 50-client latency verification, moderated chat and AI features remain separate work.
 
 # Day 4 - Predictions and Leaderboards
 

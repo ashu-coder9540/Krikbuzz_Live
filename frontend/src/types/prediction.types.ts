@@ -1,11 +1,14 @@
-export type PredictionType = 'MATCH_WINNER' | 'NEXT_BALL'
-export type Grade = 'CORRECT' | 'INCORRECT' | 'VOID'
+export type PredictionType = 'MATCH_WINNER' | 'NEXT_BALL' | 'OVER_RUNS_BUCKET'
+export type Grade = 'CORRECT' | 'ADJACENT' | 'INCORRECT' | 'VOID'
 export type PickStatus = 'PENDING' | Grade
 
 interface Target {
   matchId: string
   predictionType: PredictionType
   targetSequence?: number
+  innings?: number
+  over?: number
+  actualRuns?: number
 }
 
 export interface Opportunity extends Target {
@@ -15,6 +18,7 @@ export interface Opportunity extends Target {
   opensAt: string
   closesAt: string
   rewardPoints: number
+  adjacentPoints?: number
   available: boolean
   status: 'OPEN'
 }
@@ -50,6 +54,7 @@ export interface Totals {
   totalPoints: number
   totalPredictions: number
   correctPredictions: number
+  adjacentPredictions: number
   incorrectPredictions: number
   pendingPredictions: number
   voidPredictions: number

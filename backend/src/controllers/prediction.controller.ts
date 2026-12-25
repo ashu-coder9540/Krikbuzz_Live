@@ -9,6 +9,13 @@ export const listOpportunities: RequestHandler = async (request, response) => {
   response.set('Cache-Control', 'no-store').json({ success: true, message: 'Available prediction opportunities', data })
 }
 
+export const submitOverPrediction: RequestHandler = async (request, response) => {
+  const prediction = await predictions.submitOver(owner(request), String(request.params.id), request.body)
+  response.set('Cache-Control', 'private, no-store').status(201).json({
+    success: true, message: 'Prediction accepted', data: { prediction },
+  })
+}
+
 export const submitPrediction: RequestHandler = async (request, response) => {
   const prediction = await predictions.submit(owner(request), request.body)
   response.status(201).json({ success: true, message: 'Prediction accepted', data: { prediction } })

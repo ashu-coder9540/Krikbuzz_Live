@@ -1,3 +1,4 @@
+import { runBucket } from '../utils/over-bucket.js'
 import { BallEvent } from '../models/ball-event.model.js'
 import { Match } from '../models/match.model.js'
 import type { BallEvent as Delivery } from '../types/cricket.types.js'
@@ -23,7 +24,7 @@ export function deliveryOutcome(ball: Pick<Delivery,
 // null means the target is still playable. Missing committed evidence is an error.
 export async function resolveOutcome(window: PredictionOpportunityData) {
   const match = await Match.findById(window.matchId)
-    .select('teamA teamB status result lastEventSequence currentInnings __v').lean().orFail()
+    .select('teamA teamB status result lastEventSequence currentInnings innings.legalBalls innings.isCompleted __v').lean().orFail()
   const finished = match.status === 'completed' || match.status === 'cancelled'
   if (window.predictionType === 'MATCH_WINNER') {
     if (![match.teamA, match.teamB].every(team => window.allowedSelections.some(id => team.equals(id)))) {
@@ -44,6 +45,33 @@ export async function resolveOutcome(window: PredictionOpportunityData) {
   }
 
   const { targetSequence, inningsNumber } = window
+  if (window.predictionType === 'OVER_RUNS_BUCKET') {
+    if (!inningsNumber || window.overNumber == null) throw new Error('Missing over target')
+    const innings = match.innings[inningsNumber - 1]
+    if (!innings || innings.legalBalls < (window.overNumber + 1) * 6) {
+      if (!finished && !innings?.isCompleted) return null
+      return { status: 'VOID', voidReason: 'Incomplete or unplayed over' } as const
+    }
+    // Use the committed cursor even if a later insert is visible during this read.
+    const balls = await BallEvent.find({ matchId: match._id, inningsNumber, overNumber: window.overNumber,
+      sequenceNumber: { $lte: match.lastEventSequence } }).sort({ sequenceNumber: 1 }).lean()
+    const first = balls[0]
+    const last = balls.at(-1)
+    if (!first || !last || !last.isLegalDelivery) throw new Error('Missing over evidence')
+    let actualRuns = 0
+    let legal = 0
+    for (const [i, ball] of balls.entries()) {
+      if (ball.sequenceNumber !== first.sequenceNumber + i || ball.ballNumber !== legal + 1) {
+        throw new Error('Non-contiguous over evidence')
+      }
+      deliveryOutcome(ball)
+      actualRuns += ball.totalRuns
+      if (ball.isLegalDelivery) legal++
+    }
+    if (legal !== 6) throw new Error('Incomplete committed over evidence')
+    return { status: 'RESOLVED', actualOutcome: runBucket(actualRuns), actualRuns,
+      firstSequence: first.sequenceNumber, lastSequence: last.sequenceNumber, outcomeEventId: last.eventId } as const
+  }
   if (window.predictionType !== 'NEXT_BALL' || !targetSequence || !inningsNumber) {
     throw new Error('Unsupported target')
   }

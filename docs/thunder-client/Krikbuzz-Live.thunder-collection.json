@@ -48,6 +48,11 @@
       "_id": "krikbuzz-leaderboard",
       "name": "Leaderboard APIs",
       "containerId": ""
+    },
+    {
+      "_id": "krikbuzz-m4",
+      "name": "M4 - Over buckets",
+      "containerId": ""
     }
   ],
   "requests": [
@@ -1283,6 +1288,265 @@
           "custom": "",
           "action": "equal",
           "value": "401"
+        }
+      ]
+    },
+    {
+      "_id": "kb-m4-0",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-m4",
+      "name": "Get demo match (expect 200)",
+      "url": "{{baseUrl}}/api/matches/demo",
+      "method": "GET",
+      "sortNum": 1000,
+      "created": "2026-12-26T00:00:00.000Z",
+      "modified": "2026-12-26T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        },
+        {
+          "type": "set-env-var",
+          "custom": "json.data.match._id",
+          "action": "setto",
+          "value": "{{m4Cycle}}"
+        }
+      ]
+    },
+    {
+      "_id": "kb-m4-1",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-m4",
+      "name": "Get upcoming over opportunities (expect 200)",
+      "url": "{{baseUrl}}/api/matches/demo/prediction-opportunities",
+      "method": "GET",
+      "sortNum": 2000,
+      "created": "2026-12-26T00:00:00.000Z",
+      "modified": "2026-12-26T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        },
+        {
+          "type": "set-env-var",
+          "custom": "json.data.items[0].innings",
+          "action": "setto",
+          "value": "{{m4Innings}}"
+        },
+        {
+          "type": "set-env-var",
+          "custom": "json.data.items[0].over",
+          "action": "setto",
+          "value": "{{m4Over}}"
+        },
+        {
+          "type": "set-env-var",
+          "custom": "json.data.items[0].cycleId",
+          "action": "setto",
+          "value": "{{m4Cycle}}"
+        }
+      ]
+    },
+    {
+      "_id": "kb-m4-2",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-m4",
+      "name": "Submit over-bucket prediction (expect 201)",
+      "url": "{{baseUrl}}/api/matches/demo/predictions",
+      "method": "POST",
+      "sortNum": 3000,
+      "created": "2026-12-26T00:00:00.000Z",
+      "modified": "2026-12-26T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"innings\": {{m4Innings}},\n  \"over\": {{m4Over}},\n  \"bucket\": \"6-10\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "201"
+        },
+        {
+          "type": "set-env-var",
+          "custom": "json.data.prediction.id",
+          "action": "setto",
+          "value": "{{predictionId}}"
+        }
+      ]
+    },
+    {
+      "_id": "kb-m4-3",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-m4",
+      "name": "Duplicate prediction (expect 409)",
+      "url": "{{baseUrl}}/api/matches/demo/predictions",
+      "method": "POST",
+      "sortNum": 4000,
+      "created": "2026-12-26T00:00:00.000Z",
+      "modified": "2026-12-26T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"innings\": {{m4Innings}},\n  \"over\": {{m4Over}},\n  \"bucket\": \"6-10\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "409"
+        }
+      ]
+    },
+    {
+      "_id": "kb-m4-4",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-m4",
+      "name": "Invalid bucket (expect 400)",
+      "url": "{{baseUrl}}/api/matches/demo/predictions",
+      "method": "POST",
+      "sortNum": 5000,
+      "created": "2026-12-26T00:00:00.000Z",
+      "modified": "2026-12-26T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"innings\": {{m4Innings}},\n  \"over\": {{m4Over}},\n  \"bucket\": \"12+\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "400"
+        }
+      ]
+    },
+    {
+      "_id": "kb-m4-5",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-m4",
+      "name": "Locked prediction - use previous over (expect 409)",
+      "url": "{{baseUrl}}/api/matches/demo/predictions",
+      "method": "POST",
+      "sortNum": 6000,
+      "created": "2026-12-26T00:00:00.000Z",
+      "modified": "2026-12-26T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"innings\": {{m4Innings}},\n  \"over\": {{m4Over}},\n  \"bucket\": \"11+\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "409"
+        }
+      ]
+    },
+    {
+      "_id": "kb-m4-6",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-m4",
+      "name": "Prediction history (expect 200)",
+      "url": "{{baseUrl}}/api/predictions/me?predictionType=OVER_RUNS_BUCKET&matchId={{m4Cycle}}&limit=20",
+      "method": "GET",
+      "sortNum": 7000,
+      "created": "2026-12-26T00:00:00.000Z",
+      "modified": "2026-12-26T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "_id": "kb-m4-7",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-m4",
+      "name": "Match leaderboard (expect 200)",
+      "url": "{{baseUrl}}/api/matches/demo/leaderboard?page=1&limit=20",
+      "method": "GET",
+      "sortNum": 8000,
+      "created": "2026-12-26T00:00:00.000Z",
+      "modified": "2026-12-26T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
         }
       ]
     }

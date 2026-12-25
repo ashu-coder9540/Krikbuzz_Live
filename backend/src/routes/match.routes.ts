@@ -17,7 +17,9 @@ import { authenticate, authorizeRoles } from '../middleware/auth.middleware.js'
 import { validateRequest } from '../middleware/validateRequest.middleware.js'
 import { matchValidators } from '../validators/match.validator.js'
 
-import { listOpportunities } from '../controllers/prediction.controller.js'
+import { writeLimit } from './prediction.routes.js'
+import { overSubmission } from '../validators/prediction-request.validator.js'
+import { submitOverPrediction, listOpportunities } from '../controllers/prediction.controller.js'
 
 import { latestDemo } from '../services/demo-match.service.js'
 import { Match } from '../models/match.model.js'
@@ -41,6 +43,9 @@ const ordinaryMatch: RequestHandler = async (request, _response, next) => {
   }
   next()
 }
+
+matchRouter.post('/:id/predictions', authenticate, authorizeRoles('user'), writeLimit,
+  validateRequest({ body: overSubmission }), submitOverPrediction)
 
 matchRouter.get('/:id/prediction-opportunities',
   validateRequest({ params: matchValidators.objectIdParam }), listOpportunities)

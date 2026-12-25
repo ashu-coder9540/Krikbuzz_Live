@@ -1,29 +1,32 @@
 import type { Types } from 'mongoose'
 
 export const predictionTypes = [
-  'MATCH_WINNER', 'NEXT_BALL', 'TOSS_WINNER', 'NEXT_OVER_RUNS', 'WICKET_IN_OVER',
+  'MATCH_WINNER', 'NEXT_BALL', 'OVER_RUNS_BUCKET', 'TOSS_WINNER', 'NEXT_OVER_RUNS', 'WICKET_IN_OVER',
 ] as const
 export type PredictionType = typeof predictionTypes[number]
 
 export const opportunityStatuses = ['OPEN', 'LOCKED', 'RESOLVED', 'VOID'] as const
 export type PredictionOpportunityStatus = typeof opportunityStatuses[number]
-export const ledgerReasons = ['CORRECT', 'INCORRECT', 'VOID'] as const
+export const ledgerReasons = ['CORRECT', 'ADJACENT', 'INCORRECT', 'VOID'] as const
 export type PointsLedgerReason = typeof ledgerReasons[number]
 export const predictionStatuses = ['PENDING', ...ledgerReasons] as const
 export type PredictionStatus = typeof predictionStatuses[number]
 
 // In classification order. An illegal delivery still consumes one sequence.
 export const deliveryOutcomes = ['WICKET', 'WIDE', 'NO_BALL', 'BOUNDARY', 'DOT', 'RUNS'] as const
+export const buckets = ['0-5', '6-10', '11+'] as const
+export type Bucket = typeof buckets[number]
 export const overRunBands = ['0_5', '6_10', '11_15', '16_PLUS'] as const
 export const overWicketOptions = ['YES', 'NO'] as const
 export type TeamSelection = string & { readonly __teamId: unique symbol }
 export type PredictionSelection = TeamSelection | typeof deliveryOutcomes[number]
-  | typeof overRunBands[number] | typeof overWicketOptions[number]
+  | Bucket | typeof overRunBands[number] | typeof overWicketOptions[number]
 
 interface PredictionTarget {
   matchId: Types.ObjectId
   predictionType: PredictionType
   targetSequence?: number
+  actualRuns?: number
 }
 
 export interface PredictionOpportunityData extends PredictionTarget {
@@ -36,6 +39,8 @@ export interface PredictionOpportunityData extends PredictionTarget {
   status: PredictionOpportunityStatus
   scoringVersion: number
   rewardPoints: number
+  adjacentPoints?: number
+  demoCycle?: number
   admissionCount: number
   revision: number
   lockedAt?: Date
@@ -60,6 +65,8 @@ interface PredictionOwner {
 }
 
 export interface PredictionData extends PredictionTarget, PredictionOwner {
+  inningsNumber?: 1 | 2
+  overNumber?: number
   selection: PredictionSelection
   submittedAt: Date
   lockDeadline: Date
@@ -73,6 +80,7 @@ export interface PredictionData extends PredictionTarget, PredictionOwner {
 
 export interface PointsLedgerData extends PredictionOwner {
   matchId: Types.ObjectId
+  predictionType?: PredictionType
   predictionId: Types.ObjectId
   reason: PointsLedgerReason
   points: number

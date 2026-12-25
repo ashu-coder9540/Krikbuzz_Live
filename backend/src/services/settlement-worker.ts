@@ -5,7 +5,7 @@ import { PredictionEvaluator } from './prediction-evaluation.service.js'
 import { lockWindows } from './opportunity.service.js'
 
 const pageSize = 20
-const supported = ['MATCH_WINNER', 'NEXT_BALL'] as const
+const supported = ['MATCH_WINNER', 'NEXT_BALL', 'OVER_RUNS_BUCKET'] as const
 
 export class SettlementWorker {
   private timer?: NodeJS.Timeout

@@ -1,5 +1,22 @@
 # Thunder Client - Local API QA
 
+## M4 - Over buckets
+
+Import the updated Thunder collection and local environment or the Postman
+collection under docs/postman. Set baseUrl and log in as a normal fan to
+populate userToken locally. Use an isolated server with an active demo.
+
+1. Get demo match and Get upcoming over opportunities. Confirm m4Cycle,
+   m4Innings and m4Over refer to an available target. Retry on an empty list.
+2. Submit over-bucket prediction (201) and immediately try Duplicate (409)
+   and Invalid bucket (400). Keep the original innings and over.
+3. After the first attempt of that over, run Locked prediction (409).
+   A second fan can verify closure independently of the duplicate check.
+4. After six legal balls inspect Prediction history and Match leaderboard.
+   Compare the actual total including extras with 6-10. Expect 10 points
+   for 6-10 and 3 for either adjacent result. The live board resets each cycle.
+   Refresh the variables before testing a new target.
+
 This collection matches the routes currently mounted by `backend/src/app.ts`,
 the route middleware, Zod validators, and the current API docs. It does not
 add requests for proposed or unimplemented APIs.

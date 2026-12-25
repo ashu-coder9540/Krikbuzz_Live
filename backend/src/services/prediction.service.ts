@@ -1,4 +1,8 @@
 import mongoose, { Types } from 'mongoose'
+import { latestDemo } from './demo-match.service.js'
+import { overKey } from '../utils/over-bucket.js'
+import { BallEvent } from '../models/ball-event.model.js'
+import type { OverSubmission } from '../validators/prediction-request.validator.js'
 import { Match } from '../models/match.model.js'
 import { PredictionOpportunity } from '../models/prediction-opportunity.model.js'
 import { Prediction } from '../models/prediction.model.js'
@@ -10,6 +14,7 @@ import { accuracyPercent } from '../utils/prediction-accuracy.js'
 import { AppError } from '../utils/AppError.js'
 
 type MatchContext = {
+  demoCycle?: number, innings: { legalBalls: number }[],
   status: string, scheduledAt: Date, teamA: Types.ObjectId, teamB: Types.ObjectId,
   currentInnings: number | null, lastEventSequence: number, serverTime: Date
 }
@@ -18,7 +23,7 @@ async function context(matchId: Types.ObjectId, session?: mongoose.ClientSession
   const [match] = await Match.aggregate<MatchContext>([
     { $match: { _id: matchId } },
     { $project: { status: 1, teamA: 1, teamB: 1, scheduledAt: 1,
-      currentInnings: 1, lastEventSequence: 1, serverTime: '$$NOW' } },
+      demoCycle: 1, 'innings.legalBalls': 1, currentInnings: 1, lastEventSequence: 1, serverTime: '$$NOW' } },
   ]).session(session ?? null)
   if (!match) throw new AppError('Match not found', 404)
   return match
@@ -29,6 +34,12 @@ function eligible(match: MatchContext, window: PredictionOpportunityData) {
     return match.status === 'scheduled' && window.closesAt <= match.scheduledAt &&
       [match.teamA, match.teamB].every(team => window.allowedSelections.some(id => id === String(team)))
   }
+  if (window.predictionType === 'OVER_RUNS_BUCKET') {
+    if (match.status !== 'live' || !match.currentInnings || match.currentInnings !== window.inningsNumber ||
+        window.overNumber == null) return false
+    const legal = match.innings[match.currentInnings - 1]!.legalBalls
+    return legal <= window.overNumber * 6 && legal >= (window.overNumber - 1) * 6
+  }
   return window.predictionType === 'NEXT_BALL' && match.status === 'live' &&
     match.currentInnings === window.inningsNumber &&
     window.targetSequence === match.lastEventSequence + 1
@@ -38,16 +49,21 @@ export async function available(matchId: string) {
   const match = await context(new Types.ObjectId(matchId))
   const { serverTime } = match
   const opportunityKey = match.status === 'scheduled' ? 'winner' : `ball:${match.lastEventSequence + 1}`
-  const window = await PredictionOpportunity.findOne({
-    matchId, opportunityKey, status: 'OPEN', opensAt: { $lte: serverTime }, closesAt: { $gt: serverTime },
-  }).lean()
-  if (!window || !eligible(match, window)) return { serverTime, items: [] }
-  const { _id, predictionType, allowedSelections, targetSequence, inningsNumber,
-    opensAt, closesAt, rewardPoints, status, revision } = window
-  return { serverTime, items: [{
-    id: _id, matchId, predictionType, opportunityKey, allowedSelections, targetSequence,
-    inningsNumber, opensAt, closesAt, rewardPoints, status, revision, available: true,
-  }] }
+  const windows = await PredictionOpportunity.find({
+    matchId, $or: [{ opportunityKey }, { predictionType: 'OVER_RUNS_BUCKET' }],
+    status: 'OPEN', opensAt: { $lte: serverTime }, closesAt: { $gt: serverTime },
+  }).sort({ predictionType: 1 }).limit(3).lean()
+  const items = windows.filter(window => eligible(match, window)).map(window => {
+    const { _id, predictionType, opportunityKey, allowedSelections, targetSequence, inningsNumber,
+      opensAt, closesAt, rewardPoints, status, revision, overNumber, adjacentPoints } = window
+    return {
+      id: _id, matchId, predictionType, opportunityKey, allowedSelections, targetSequence,
+      inningsNumber, opensAt, closesAt, rewardPoints, status, revision, available: true,
+      ...(overNumber != null && { innings: inningsNumber, over: overNumber + 1, adjacentPoints,
+        cycleId: matchId, demoCycle: match.demoCycle, locksBefore: 'FIRST_ATTEMPT' }),
+    }
+  })
+  return { serverTime, items }
 }
 
 function personal(p: PredictionData & { _id: Types.ObjectId }) {
@@ -56,16 +72,41 @@ function personal(p: PredictionData & { _id: Types.ObjectId }) {
     targetSequence: p.targetSequence, selection: p.selection, status: p.status, submittedAt: p.submittedAt,
     lockDeadline: p.lockDeadline, pointsAwarded: p.pointsAwarded, evaluatedAt: p.evaluatedAt,
     actualOutcome: p.actualOutcome,
+    ...(p.overNumber != null && { innings: p.inningsNumber, over: p.overNumber + 1,
+      cycleId: p.matchId, bucket: p.selection, actualRuns: p.actualRuns }),
   }
 }
 
-export async function submit(userId: Types.ObjectId, { opportunityId, selection }: Submission) {
+export async function submitOver(userId: Types.ObjectId, id: string, input: OverSubmission) {
+  const matchId = id === 'demo' ? (await latestDemo().select('_id'))?._id : id
+  if (!matchId) throw new AppError('Match not found', 404)
+  if (!/^[a-f0-9]{24}$/i.test(String(matchId))) throw new AppError('Invalid match ID', 400)
+  const opportunityKey = overKey(input.innings, input.over - 1)
+  // Pin the cycle before any retries. Never redirect a racing pick into a new T20.
+  const window = await PredictionOpportunity.findOne({ matchId, opportunityKey }).select('_id')
+  if (!window) {
+    if (!await Match.exists({ _id: matchId })) throw new AppError('Match not found', 404)
+    throw new AppError('Over unavailable or locked', 409)
+  }
+  return admit(userId, { opportunityId: String(window._id), selection: input.bucket }, true)
+}
+
+export function submit(userId: Types.ObjectId, input: Submission) {
+  return admit(userId, input, false)
+}
+
+async function admit(userId: Types.ObjectId, { opportunityId, selection }: Submission, over: boolean) {
   try {
     return await mongoose.connection.transaction(async session => {
       const window = await PredictionOpportunity.findById(opportunityId).session(session).lean()
       if (!window) throw new AppError('Opportunity not found', 404)
       const { matchId, predictionType, targetSequence, opportunityKey } = window
       const match = await context(matchId, session)
+      if (over !== (predictionType === 'OVER_RUNS_BUCKET')) throw new AppError('Invalid prediction route', 400)
+      if (over && await BallEvent.exists({ matchId, inningsNumber: window.inningsNumber,
+        overNumber: window.overNumber, sequenceNumber: { $lte: match.lastEventSequence } }).session(session)) {
+        throw new AppError('Over already started', 409)
+      }
       if (!eligible(match, window) || window.status !== 'OPEN') {
         throw new AppError('Prediction unavailable', 409)
       }
@@ -86,6 +127,7 @@ export async function submit(userId: Types.ObjectId, { opportunityId, selection 
 
       const prediction = await new Prediction({
         userId, matchId, opportunityId, predictionType, targetSequence, selection,
+        ...(over && { inningsNumber: window.inningsNumber, overNumber: window.overNumber }),
         submittedAt: admitted.updatedAt, lockDeadline: admitted.closesAt,
       }).save({ session })
       return personal(prediction)
@@ -138,10 +180,11 @@ export async function summary(userId: Types.ObjectId) {
   const count = (status: string) => counts.find(row => row._id === status)?.count ?? 0
   const correct = count('CORRECT')
   const incorrect = count('INCORRECT')
+  const adjacentPredictions = count('ADJACENT')
   return {
     totalPredictions: counts.reduce((sum, row) => sum + row.count, 0),
     pendingPredictions: count('PENDING'), correctPredictions: correct,
-    incorrectPredictions: incorrect, voidPredictions: count('VOID'),
-    totalPoints: ledger[0]?.total ?? 0, accuracyPercent: accuracyPercent(correct, incorrect),
+    adjacentPredictions, incorrectPredictions: incorrect, voidPredictions: count('VOID'),
+    totalPoints: ledger[0]?.total ?? 0, accuracyPercent: accuracyPercent(correct, incorrect + adjacentPredictions),
   }
 }

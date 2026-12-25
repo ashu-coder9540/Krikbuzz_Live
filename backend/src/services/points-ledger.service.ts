@@ -7,7 +7,7 @@ export async function recordGrade(pick: PredictionDocument, scoringVersion: numb
     throw new Error('Ledger entry requires a transactional grade')
   }
   return new PointsLedger({
-    predictionId: pick._id, userId: pick.userId, matchId: pick.matchId,
+    predictionType: pick.predictionType, predictionId: pick._id, userId: pick.userId, matchId: pick.matchId,
     opportunityId: pick.opportunityId, reason: pick.status, points: pick.pointsAwarded,
     scoringVersion, createdAt: pick.evaluatedAt,
   }).save({ session })

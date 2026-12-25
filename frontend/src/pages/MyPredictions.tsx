@@ -11,7 +11,7 @@ import { ErrorState } from '../components/matches/MatchUI'
 import { choiceLabel } from '../utils/choiceLabel'
 import { FanSkeleton, GradeBadge, Pager } from '../components/predictions/FanUI'
 
-const filters = ['ALL', 'PENDING', 'CORRECT', 'INCORRECT', 'VOID'] as const
+const filters = ['ALL', 'PENDING', 'CORRECT', 'ADJACENT', 'INCORRECT', 'VOID'] as const
 
 function Dashboard({ owner }: { owner: string }) {
   const { recovery, totals } = useContext(FanContext)
@@ -40,7 +40,7 @@ function Dashboard({ owner }: { owner: string }) {
       </div>
       <dl className="grid grid-cols-2 gap-px bg-white/10 sm:grid-cols-3 lg:grid-cols-6">
         {Object.entries({ Predictions: stats.totalPredictions, Correct: stats.correctPredictions,
-          Incorrect: stats.incorrectPredictions, Pending: stats.pendingPredictions, Void: stats.voidPredictions,
+          Adjacent: stats.adjacentPredictions, Incorrect: stats.incorrectPredictions, Pending: stats.pendingPredictions, Void: stats.voidPredictions,
           Accuracy: stats.accuracyPercent + '%' }).map(([label, value]) =>
           <div key={label} className="bg-navy-900 p-4"><dt className="text-sm text-slate-400">{label}</dt>
             <dd className="mt-1 text-xl font-bold">{value}</dd></div>)}
@@ -89,9 +89,9 @@ function History({ owner }: { owner: string }) {
           <div><Link className="font-bold hover:text-accent-400" to={'/matches/' + pick.matchId}>
             {match?.title || 'Match ' + pick.matchId.slice(-6)}</Link>
             <p className="mt-1 text-xs text-slate-400"><time dateTime={pick.submittedAt}>{new Date(pick.submittedAt).toLocaleString()}</time></p></div>
-          <div><p className="caption">{pick.predictionType === 'MATCH_WINNER' ? 'Match winner' : 'Next ball · #' + pick.targetSequence}</p>
+          <div><p className="caption">{pick.over ? 'Innings ' + pick.innings + ' / Over ' + pick.over : pick.predictionType === 'MATCH_WINNER' ? 'Match winner' : 'Next ball · #' + pick.targetSequence}</p>
             <p className="mt-1 font-semibold">{choiceLabel(pick.selection, teams)}</p></div>
-          <div><p className="caption">Actual outcome</p><p className="mt-1 text-sm text-slate-300">{pick.actualOutcome ?
+          <div><p className="caption">Actual outcome</p><p className="mt-1 text-sm text-slate-300">{pick.actualRuns != null ? pick.actualRuns + ' runs (' + pick.actualOutcome + ')' : pick.actualOutcome ?
             choiceLabel(pick.actualOutcome, teams) : pick.status === 'VOID' ? 'No result' : 'Awaiting result'}</p></div>
           <div className="flex items-center justify-between gap-4 md:min-w-36"><GradeBadge status={pick.status} />
             <strong className="text-sm text-amber-300">+{pick.pointsAwarded} pts</strong></div>

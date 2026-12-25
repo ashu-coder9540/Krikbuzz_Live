@@ -1,5 +1,6 @@
 import { predictionIntervalMs } from '../config/prediction.config.js'
-import { lockWindows, openBall } from './opportunity.service.js'
+import { overKey } from '../utils/over-bucket.js'
+import { lockWindows, openBall, openOver } from './opportunity.service.js'
 import mongoose, { Types } from 'mongoose'
 import { applyBallEvent } from '../engine/scoring.engine.js'
 import type { ValidatedScoringEvent } from '../engine/event-validator.js'
@@ -263,6 +264,7 @@ export class MatchPersistenceService {
         if (!latest) throw new MatchVersionConflictError()
 
         await lockWindows(matchId, session, 'winner')
+        await openOver(matchId, 1, 0, session)
         await openBall(matchId, latest.lastEventSequence + 1, 1, intervalMs, session)
 
         const battingTeam =
@@ -383,7 +385,10 @@ export class MatchPersistenceService {
         { _id: matchId, status: 'innings_break', currentInnings: null },
         { $set: { status: 'live', currentInnings: 2 }, $inc: { __v: 1 } }, { session },
       )
-      if (match) await openBall(matchId, match.lastEventSequence + 1, 2, intervalMs, session)
+      if (match) {
+        await openOver(matchId, 2, 0, session)
+        await openBall(matchId, match.lastEventSequence + 1, 2, intervalMs, session)
+      }
     })
     return this.loadScoringMatch(matchId)
   }
@@ -394,7 +399,12 @@ export class MatchPersistenceService {
       const match = await Match.findOne({ _id: matchId, status: 'live' })
         .session(session).lean<PersistedMatch>()
       if (!match || !match.currentInnings) return null
-      await lockWindows(matchId, session, `ball:${match.lastEventSequence + 1}`)
+      const innings = match.innings[match.currentInnings - 1]!
+      const keys = [`ball:${match.lastEventSequence + 1}`]
+      if (innings.legalBalls % 6 === 0) {
+        keys.push(overKey(match.currentInnings, Math.floor(innings.legalBalls / 6)))
+      }
+      await lockWindows(matchId, session, keys)
       return toScoringMatch(match)
     })
   }
@@ -425,7 +435,9 @@ export class MatchPersistenceService {
           throw new MatchVersionConflictError()
         }
 
-        await lockWindows(matchId, session, `ball:${event.sequenceNumber}`)
+        await lockWindows(matchId, session, [
+          `ball:${event.sequenceNumber}`, overKey(event.inningsNumber, event.overNumber),
+        ])
         const scoringMatch = toScoringMatch(match)
         const scoringResult = applyBallEvent(scoringMatch, event)
 
@@ -462,6 +474,11 @@ export class MatchPersistenceService {
         }
 
         const next = scoringResult.match
+        if (scoringResult.inningsCompleted || scoringResult.matchCompleted) {
+          await lockWindows(matchId, session)
+        } else if (event.ballNumber === 1) {
+          await openOver(matchId, event.inningsNumber, event.overNumber + 1, session)
+        }
         if (next.status === 'live' && next.currentInnings) {
           await openBall(matchId, next.lastEventSequence + 1, next.currentInnings, intervalMs, session)
         }

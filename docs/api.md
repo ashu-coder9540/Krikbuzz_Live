@@ -484,6 +484,32 @@ Use a transaction-capable MongoDB replica set. All GET requests return 200 on su
 Only the opportunity list is public. Send `Authorization: Bearer <accessToken>` for personal routes.
 The API takes identity from the authenticated account. Only users with role `user` can submit.
 
+### Competition over buckets
+
+1. GET `/api/matches/demo/prediction-opportunities` and select an available
+   `OVER_RUNS_BUCKET` from `data.items`. Read `data.serverTime`, `cycleId` (Match ObjectId),
+   `demoCycle` when present, `innings`, `over`, `allowedSelections`, `rewardPoints`,
+   `adjacentPoints`, `opensAt` and `closesAt`. With `locksBefore: FIRST_ATTEMPT`
+   the first attempt closes admission even before the safety expiry.
+2. POST `/api/matches/:id/predictions` with a fan Bearer JWT and JSON.
+   Use `demo` for the active cycle or pin the returned cycleId in the path
+   to prevent a delayed request crossing a rollover. Example for over 9 only:
+
+```json
+{"innings":1,"over":9,"bucket":"6-10"}
+```
+
+Use integers 1-2 and 1-20 and one of `0-5`, `6-10`, `11+`. No other fields.
+201 returns `data.prediction` with a PENDING pick. Invalid input returns 400,
+missing authentication 401, wrong role 403, missing match 404,
+duplicate or closed target 409 and rate limiting 429.
+
+3. GET `/api/predictions/me?predictionType=OVER_RUNS_BUCKET&matchId=<cycleId>`
+   with the same JWT. After settlement inspect `actualRuns`, `actualOutcome`,
+   `status` and `pointsAwarded`. For example 11 runs against 6-10 yields ADJACENT and 3.
+4. GET `/api/matches/demo/leaderboard?page=1&limit=20` publicly. Use the physical
+   match ID for a finished cycle. Global standings include other prediction types.
+
 ### Public availability
 
 `GET /api/matches/:id/prediction-opportunities` returns an empty items array outside eligible windows.
@@ -565,7 +591,7 @@ admission can receive its HTTP response after closing. On timeout check history.
   unchanged with the same filters while hasMore is true. Each data.items entry has the
   prediction shape above.
 - `GET /api/predictions/me/summary` reads only the owner's predictions and ledger.
-  Accuracy is `100 * correct / (correct + incorrect)`, rounded to two decimal places or 0 before grading.
+  Accuracy is `100 * correct / (correct + incorrect + adjacent)`, rounded to two decimal places or 0 before grading.
   Example data for one pending pick
 
 ```json
@@ -603,7 +629,7 @@ history and summary without replaying the submission. No manual grading or award
 | --- | --- | --- |
 | `/api/leaderboard` | Public | Global standings |
 | `/api/leaderboard/matches/:matchId` | Public | Standings for one match |
-| `/api/matches/:matchId/leaderboard` | Public | Same match standings |
+| `/api/matches/:matchId/leaderboard` | Public | M4 buckets only, including active cycle via demo |
 | `/api/leaderboard/me` | Bearer JWT | Personal global rank |
 | `/api/leaderboard/matches/:matchId/me` | Bearer JWT | Personal match rank |
 

@@ -401,7 +401,10 @@ Example `prediction:evaluated` payload
 }
 ```
 
-The status is CORRECT, INCORRECT or VOID. Void outcomes are null. MATCH_WINNER
+The status is CORRECT, ADJACENT, INCORRECT or VOID. OVER_RUNS_BUCKET
+uses ADJACENT for a one-band miss worth 3 points. Read owner history for
+actualRuns. Demo leaderboard invalidations reach the public demo room and
+the physical cycle room after commit. Refresh REST standings on reconnect. Void outcomes are null. MATCH_WINNER
 uses team IDs. NEXT_BALL uses the same six selections as the public window.
 
 Example `prediction:points:updated` payload

@@ -77,7 +77,19 @@
     {
       "key": "predictionId",
       "value": ""
-    }
+    },
+        {
+          "key": "m4Innings",
+          "value": ""
+        },
+        {
+          "key": "m4Over",
+          "value": ""
+        },
+        {
+          "key": "m4Cycle",
+          "value": ""
+        }
                  ],
     "item":  [
                  {
@@ -1058,6 +1070,225 @@
           ]
         }
       ]
-    }
+    },
+        {
+          "name": "M4 - Over buckets",
+          "item": [
+            {
+              "name": "Get demo match (expect 200)",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/matches/demo",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) pm.collectionVariables.set(\"m4Cycle\", pm.response.json().data.match._id ?? \"\");"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get upcoming over opportunities (expect 200)",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/matches/demo/prediction-opportunities",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) pm.collectionVariables.set(\"m4Innings\", pm.response.json().data.items[0]?.innings ?? \"\");",
+                      "if (pm.response.code === 200) pm.collectionVariables.set(\"m4Over\", pm.response.json().data.items[0]?.over ?? \"\");",
+                      "if (pm.response.code === 200) pm.collectionVariables.set(\"m4Cycle\", pm.response.json().data.items[0]?.cycleId ?? \"\");"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Submit over-bucket prediction (expect 201)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/matches/demo/predictions",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{userToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"innings\": {{m4Innings}},\n  \"over\": {{m4Over}},\n  \"bucket\": \"6-10\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP 201\", () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) pm.collectionVariables.set(\"predictionId\", pm.response.json().data.prediction.id ?? \"\");"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Duplicate prediction (expect 409)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/matches/demo/predictions",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{userToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"innings\": {{m4Innings}},\n  \"over\": {{m4Over}},\n  \"bucket\": \"6-10\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Invalid bucket (expect 400)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/matches/demo/predictions",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{userToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"innings\": {{m4Innings}},\n  \"over\": {{m4Over}},\n  \"bucket\": \"12+\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Locked prediction - use previous over (expect 409)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/matches/demo/predictions",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{userToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"innings\": {{m4Innings}},\n  \"over\": {{m4Over}},\n  \"bucket\": \"11+\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Prediction history (expect 200)",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/predictions/me?predictionType=OVER_RUNS_BUCKET&matchId={{m4Cycle}}&limit=20",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{userToken}}"
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Match leaderboard (expect 200)",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/matches/demo/leaderboard?page=1&limit=20",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
              ]
 }

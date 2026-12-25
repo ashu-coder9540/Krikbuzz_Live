@@ -52,7 +52,7 @@ export function Leaderboard({ matchId }: { matchId?: string }) {
       <div><p className="caption text-accent-400">{matchId ? 'Your match rank' : 'Your global rank'}</p>
         <strong className="text-xl">{entry.rank ? '#' + entry.rank : 'Unranked'}</strong></div>
       <div className="text-sm"><strong className="text-xl">{entry.totalPoints}</strong> pts</div>
-      <div className="text-sm">{entry.correctPredictions} correct · {entry.accuracyPercent}% accuracy</div>
+      <div className="text-sm">{entry.adjacentPredictions} adjacent / {entry.correctPredictions} correct · {entry.accuracyPercent}% accuracy</div>
       <Link className="text-sm font-semibold text-accent-400" to="/my-predictions">My predictions →</Link>
     </div>}
     {board.error && <ErrorState message={board.error} retry={board.retry} />}
@@ -74,7 +74,7 @@ export function Leaderboard({ matchId }: { matchId?: string }) {
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs sm:text-sm">
               <thead className="bg-navy-800 text-slate-300"><tr>
-                {['Rank', 'Fan', 'Correct', 'Accuracy', 'Points'].map(h =>
+                {['Rank', 'Fan', 'Correct', 'Adjacent', 'Accuracy', 'Points'].map(h =>
                   <th key={h} className={'px-1 py-3 sm:px-5 ' + (h === 'Fan' ? 'text-left' : '')}>{h}</th>)}
               </tr></thead>
               <tbody>{data.items.map(row => <tr key={row.userId} className={'border-t border-white/5 ' +
@@ -83,6 +83,7 @@ export function Leaderboard({ matchId }: { matchId?: string }) {
                 <th scope="row" className="max-w-28 px-1 text-left sm:max-w-72 sm:px-5">{row.displayName}
                   {user?.id === row.userId && <span className="ml-1 text-accent-400">(you)</span>}</th>
                 <td className="px-1 sm:px-5">{row.correctPredictions}</td>
+                <td className="px-1 sm:px-5">{row.adjacentPredictions}</td>
                 <td className="px-1 sm:px-5">{row.accuracyPercent}%</td>
                 <td className="px-2 font-bold text-amber-300 sm:px-5">{row.totalPoints}</td>
               </tr>)}</tbody>

@@ -346,6 +346,19 @@ writes simulated history continuously. Use an isolated database for QA.
 - The demo uses a dedicated 2500 ms interval (500-2500 ms configurable).
   It skips regular innings delays and seven-second prediction windows.
   Timing settings for ordinary matches remain independent.
+### M4 next-over predictions
+
+Open /matches/demo, sign in as a fan and pick **0-5**, **6-10** or **11+**
+for the displayed over. One pick per fan locks before the first attempt,
+even a wide. Six legal deliveries settle the total including extras.
+Exact picks earn 10 points, adjacent picks earn 3 and others earn 0.
+Check My Predictions for the actual runs and grade. Demo match standings
+cover the current cycle only. Global totals include bonus games.
+
+See the [competition API](docs/api.md#competition-over-buckets),
+[scoring matrix](docs/prediction-system-design.md#competition-over-buckets)
+and [manual checks](docs/thunder-client/README.md#m4---over-buckets).
+
 - Deploy a single simulator process. Database stalls, downtime and sustained
   CPU pressure can exceed the three-second target. Allow for ongoing storage
   growth. See [engine behavior and verification](docs/cricket-engine-design.md#always-live-demo).

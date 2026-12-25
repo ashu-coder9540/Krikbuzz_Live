@@ -10,7 +10,7 @@ export function fanError(error: unknown) {
 }
 
 // A changed key immediately hides old data. Same-key refreshes preserve the current view.
-export function useFanData<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>, revision = 0) {
+export function useFanData<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>, revision: number | string = 0) {
   const [result, setResult] = useState<{ key: string; data?: T; error?: string }>()
   // Forget the previous owner/filter even if a later render returns to the same key.
   if (result && result.key !== key) setResult(undefined)

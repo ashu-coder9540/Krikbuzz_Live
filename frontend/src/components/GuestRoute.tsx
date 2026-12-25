@@ -19,7 +19,7 @@ function GuestRoute() {
   // The guard owns the redirect so auth state and an imperative navigation cannot race.
   const path = location.state?.from?.pathname
   const destination = typeof path === 'string' &&
-    /^\/(?:matches\/[a-f\d]{24}|my-predictions|admin|profile)$/i.test(path) ? path : '/profile'
+    /^\/(?:matches\/(?:demo|[a-f\d]{24})|my-predictions|admin|profile)$/i.test(path) ? path : '/profile'
   return <Navigate to={destination} replace />
 }
 

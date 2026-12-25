@@ -15,6 +15,9 @@ const schema = new Schema<PredictionOpportunityData>({
   opportunityKey: { type: String, required: true, immutable: true, maxlength: 64 },
   targetSequence: { ...positive, immutable: true },
   inningsNumber: { type: Number, cast: false, enum: [1, 2], immutable: true },
+  actualRuns: count,
+  demoCycle: { ...positive, immutable: true },
+  adjacentPoints: { ...positive, immutable: true },
   overNumber: { ...count, max: 19, immutable: true },
   allowedSelections: {
     type: [{ type: String, cast: false }], required: true, default: undefined,
@@ -50,7 +53,8 @@ const schema = new Schema<PredictionOpportunityData>({
 schema.pre('validate', function () {
   const type = this.predictionType
   const ball = type === 'NEXT_BALL'
-  const over = type === 'NEXT_OVER_RUNS' || type === 'WICKET_IN_OVER'
+  const bucket = type === 'OVER_RUNS_BUCKET'
+  const over = bucket || type === 'NEXT_OVER_RUNS' || type === 'WICKET_IN_OVER'
   const requireField = (field: keyof PredictionOpportunityData, needed: boolean) => {
     if ((this[field] != null) !== needed) {
       this.invalidate(field, needed ? 'Required for this opportunity' : 'Unexpected for this opportunity')
@@ -60,10 +64,12 @@ schema.pre('validate', function () {
   requireField('targetSequence', ball)
   requireField('inningsNumber', ball || over)
   requireField('overNumber', over)
+  requireField('adjacentPoints', bucket)
   const key = {
     MATCH_WINNER: 'winner',
     TOSS_WINNER: 'toss',
     NEXT_BALL: `ball:${this.targetSequence}`,
+    OVER_RUNS_BUCKET: `bucket:${this.inningsNumber}:${this.overNumber}`,
     NEXT_OVER_RUNS: `over-runs:${this.inningsNumber}:${this.overNumber}`,
     WICKET_IN_OVER: `over-wicket:${this.inningsNumber}:${this.overNumber}`,
   }[type]
@@ -80,6 +86,7 @@ schema.pre('validate', function () {
   requireField('lockedAt', locked)
   requireField('lockReason', locked)
   requireField('actualOutcome', resolved)
+  requireField('actualRuns', bucket && resolved)
   requireField('resolvedAt', terminal)
   requireField('workStatus', terminal)
   requireField('voidReason', voided)

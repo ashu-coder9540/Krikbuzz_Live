@@ -1,5 +1,5 @@
 import {
-  deliveryOutcomes, overRunBands, overWicketOptions,
+  buckets, deliveryOutcomes, overRunBands, overWicketOptions,
   type PredictionSelection, type PredictionType, type TeamSelection,
 } from '../types/prediction.types.js'
 
@@ -9,6 +9,7 @@ function isTeamId(value: string): value is TeamSelection {
 
 function fixedOptions(type: PredictionType): readonly string[] | undefined {
   switch (type) {
+    case 'OVER_RUNS_BUCKET': return buckets
     case 'NEXT_BALL': return deliveryOutcomes
     case 'NEXT_OVER_RUNS': return overRunBands
     case 'WICKET_IN_OVER': return overWicketOptions

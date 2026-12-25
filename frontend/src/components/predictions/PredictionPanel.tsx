@@ -5,7 +5,7 @@ import { Check, Clock3, LockKeyhole, Target } from 'lucide-react'
 import { FanContext } from '../../context/fan-context'
 import { useCountdown } from '../../hooks/useCountdown'
 import { useFanData, fanError } from '../../hooks/useFanData'
-import { history, opportunities, submitPrediction } from '../../services/prediction.service'
+import { history, opportunities, submitBucket, submitPrediction } from '../../services/prediction.service'
 import type { Team } from '../../types/match.types'
 import type { MatchStatus } from '../../types/socket.types'
 import type { Opportunity, Prediction } from '../../types/prediction.types'
@@ -16,10 +16,12 @@ import { FanSkeleton, GradeBadge } from './FanUI'
 function Result({ pick, teams }: { pick: Prediction; teams: Team[] }) {
   return <div className="mt-4 space-y-2 rounded-xl bg-navy-950/60 p-3 text-sm" role="status">
     <div className="flex items-center justify-between gap-2">
-      <span className="caption">{pick.targetSequence ? 'Delivery #' + pick.targetSequence : 'Match winner'}</span>
+      <span className="caption">{pick.over ? 'Innings ' + pick.innings + ' / Over ' + pick.over : pick.targetSequence ? 'Delivery #' + pick.targetSequence : 'Match winner'}</span>
       <GradeBadge status={pick.status} />
     </div>
     <p>Your pick <strong>{choiceLabel(pick.selection, teams)}</strong></p>
+    {pick.actualRuns != null && <p>Over total <strong>{pick.actualRuns} runs</strong></p>}
+    {pick.over && pick.status === 'VOID' && <p>Over voided. +{pick.pointsAwarded} pts</p>}
     {pick.actualOutcome && <p>Result <strong>{choiceLabel(pick.actualOutcome, teams)}</strong>
       <span className="ml-2 text-amber-300">+{pick.pointsAwarded} pts</span></p>}
   </div>
@@ -37,7 +39,8 @@ interface FormProps {
 function PickForm({ window: offer, deadline, teams, submitted, checking, sync }: FormProps) {
   const { user, refresh } = useContext(FanContext)
   const location = useLocation()
-  const clock = useCountdown(deadline)
+  const bucket = offer.predictionType === 'OVER_RUNS_BUCKET'
+  const clock = useCountdown(deadline, bucket)
   const [choice, choose] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -56,7 +59,8 @@ function PickForm({ window: offer, deadline, teams, submitted, checking, sync }:
     setBusy(true)
     setMessage('')
     try {
-      const result = await submitPrediction(offer.id, choice, controller.signal)
+      const result = bucket ? await submitBucket(offer, choice, controller.signal)
+        : await submitPrediction(offer.id, choice, controller.signal)
       if (controller.signal.aborted) return
       accept(result)
       refresh()
@@ -77,18 +81,21 @@ function PickForm({ window: offer, deadline, teams, submitted, checking, sync }:
 
   return <>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-lg font-bold">{winner ? 'Who will win?' : 'Predict the next ball'}</h2>
-      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-xs font-bold text-amber-300">+{offer.rewardPoints} pts</span>
+      <h2 className="text-lg font-bold">{bucket ? 'Predict over runs' : winner ? 'Who will win?' : 'Predict the next ball'}</h2>
+      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-xs font-bold text-amber-300">{bucket && 'Exact '}+{offer.rewardPoints} pts</span>
     </div>
     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
-      <span>{winner ? 'Closes ' + new Date(offer.closesAt).toLocaleString() :
+      <span>{bucket ? 'Innings ' + offer.innings + ' / Over ' + offer.over : winner ? 'Closes ' + new Date(offer.closesAt).toLocaleString() :
         'Innings ' + offer.inningsNumber + ' · Delivery #' + offer.targetSequence}</span>
-      <span role="timer" className={'flex items-center gap-1 font-bold tabular-nums ' +
+      {bucket ? <span className="text-amber-300">Adjacent +{offer.adjacentPoints} pts</span> : <span role="timer" className={'flex items-center gap-1 font-bold tabular-nums ' +
         (clock.urgent ? 'text-amber-300' : 'text-accent-400')}>
         <Clock3 size={14} aria-hidden />{clock.expired || locked ? 'Locked' : clock.time}
-      </span>
+      </span>}
     </div>
-    <div role="group" aria-label="Prediction choices" className="mt-4 grid grid-cols-2 gap-2">
+    {bucket && <p className="mt-2 text-xs text-slate-300">{locked || clock.expired ? 'Predictions locked' :
+      'Choose total runs including extras. Locks before the first attempt.'}</p>}
+    <div role="group" aria-label={bucket ? 'Over runs' : 'Prediction choices'}
+      className={'mt-4 grid gap-2 ' + (bucket ? 'grid-cols-3' : 'grid-cols-2')}>
       {offer.allowedSelections.map(option => {
         const team = teams.find(t => t._id === option)
         const selected = (pick?.selection ?? choice) === option
@@ -127,23 +134,25 @@ export function PredictionPanel({ matchId, teams, status, sequence }: {
 }) {
   const { user, revision, recovery } = useContext(FanContext)
   const active = status === 'live' || status === 'scheduled'
-  const current = useFanData(active ? [matchId, status, sequence].join(':') : null,
-    signal => opportunities(matchId, signal), recovery)
+  const current = useFanData(active ? [matchId, status].join(':') : null,
+    signal => opportunities(matchId, signal), recovery + ':' + sequence)
   const recent = useFanData(user ? user.id + matchId : null,
     signal => history(signal, { matchId, limit: 5 }), revision)
   const retry = current.retry
   useEffect(() => {
     if (!active || (current.data === undefined && !current.error)) return
     const interval = window.setInterval(() => {
-      if (!document.hidden && (current.error || !current.data || current.data.deadline <= Date.now() || status === 'scheduled')) retry()
+      if (!document.hidden && (current.error || !current.data?.length || current.data.some(item => item.deadline <= Date.now()) || status === 'scheduled')) retry()
     }, status === 'scheduled' ? 30000 : 6000)
     return () => window.clearInterval(interval)
   }, [active, retry, status, current.data, current.error])
-  const offer = current.data?.window
-  const eligible = offer && (status === 'scheduled' ? offer.predictionType === 'MATCH_WINNER' :
-    status === 'live' && offer.predictionType === 'NEXT_BALL' && (offer.targetSequence ?? 0) > sequence)
-  const submitted = recent.data?.items.find(p => p.opportunityId === offer?.id)
-  const latest = recent.data?.items[0]
+  const offers = (current.data ?? []).filter(({ window: offer }) => status === 'scheduled'
+    ? offer.predictionType === 'MATCH_WINNER'
+    : status === 'live' && (offer.predictionType === 'OVER_RUNS_BUCKET' ||
+      (offer.predictionType === 'NEXT_BALL' && (offer.targetSequence ?? 0) > sequence)))
+  const previous = recent.data?.items.filter(p => !offers.some(o => o.window.id === p.opportunityId)) ?? []
+  const latest = previous[0]
+  const grade = previous.find(p => p.over && p.status !== 'PENDING')
   return <section id="predictions" tabIndex={-1} aria-label="Predictions" className="report border-accent-400/20 p-4 sm:p-5">
     <div className="mb-4 flex items-center justify-between gap-2">
       <span className="caption flex items-center gap-2 text-accent-400"><Target size={16} /> Predictions</span>
@@ -151,12 +160,18 @@ export function PredictionPanel({ matchId, teams, status, sequence }: {
     </div>
     {current.error && <ErrorState message={current.error} retry={retry} />}
     {recent.error && <ErrorState message={recent.error} retry={recent.retry} />}
-    {eligible && current.data ? <PickForm key={offer.id + ':' + user?.id} window={offer}
-      deadline={current.data.deadline} teams={teams} submitted={submitted}
-      checking={!!current.error || !!user && (!recent.data || !!recent.error)}
-      sync={() => { retry(); recent.retry() }} /> :
+    {offers.length ? offers.map(({ window: offer, deadline }) =>
+      <div key={offer.id + ':' + user?.id} className="mb-4 last:mb-0">
+        <PickForm window={offer} deadline={deadline} teams={teams}
+          submitted={recent.data?.items.find(p => p.opportunityId === offer.id)}
+          checking={!!current.error || !!user && (!recent.data || !!recent.error)}
+          sync={() => { retry(); recent.retry() }} />
+      </div>) :
       active && current.data === undefined ? !current.error && <FanSkeleton /> :
       <p className="flex items-start gap-2 text-sm text-slate-300"><LockKeyhole className="shrink-0" size={16} />{unavailable[status]}</p>}
-    {latest && (!eligible || latest.opportunityId !== offer?.id) && <Result pick={latest} teams={teams} />}
+    {latest?.over && latest.status === 'PENDING' &&
+      <p className="mt-3 text-xs text-slate-300">Prediction locked. Waiting for over completion.</p>}
+    {latest && <Result pick={latest} teams={teams} />}
+    {grade && grade !== latest && <Result pick={grade} teams={teams} />}
   </section>
 }

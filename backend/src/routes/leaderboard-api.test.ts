@@ -111,7 +111,8 @@ it('isolates matches, assigns shared ranks and uses a stable final ID tie-break'
   expect(items.map((row: { rank: number }) => row.rank)).toEqual([1, 2, 2, 4, 4])
   expect(items.map((row: { displayName: string }) => row.displayName)).toEqual(['Ada', 'Ben', 'Cam', 'Dia', 'Eva'])
   expect(items[2]).toMatchObject({ totalPredictions: 1, totalPoints: 10 })
-  expect((await get('/api/matches/' + main + '/leaderboard')).body.data.items).toEqual(items)
+  // This fixture has only optional next-ball rewards. The competition board must exclude them.
+  expect((await get('/api/matches/' + main + '/leaderboard').expect(200)).body.data.items).toEqual([])
 })
 
 it('rounds accuracy consistently and excludes pending and void picks', async () => {
@@ -157,7 +158,7 @@ it('requires JWT, rejects spoofed identities and validates match existence', asy
 it('returns only the public field allowlist', async () => {
   const { items } = (await get(path)).body.data
   expect(Object.keys(items[0]).sort()).toEqual(['userId', 'displayName', 'rank', 'totalPoints', 'totalPredictions',
-    'pendingPredictions', 'voidPredictions', 'correctPredictions', 'incorrectPredictions', 'accuracyPercent'].sort())
+    'pendingPredictions', 'voidPredictions', 'adjacentPredictions', 'correctPredictions', 'incorrectPredictions', 'accuracyPercent'].sort())
 })
 
 it('reads credits only from the ledger for every match status', async () => {

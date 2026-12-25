@@ -207,7 +207,7 @@ it('filters and pages owner history and reads only ledger points', async () => {
   expect((await get('me/summary')).body.data.totalPoints).toBe(0)
   await PointsLedger.create({ userId, matchId, predictionId: winner.id, opportunityId, reason: 'CORRECT', points: 100, scoringVersion: 1 })
   expect((await get('me/summary')).body.data).toEqual({
-    totalPredictions: 2, correctPredictions: 1, pendingPredictions: 1, incorrectPredictions: 0,
+    totalPredictions: 2, correctPredictions: 1, adjacentPredictions: 0, pendingPredictions: 1, incorrectPredictions: 0,
     voidPredictions: 0, totalPoints: 100, accuracyPercent: 100,
   })
 })
@@ -236,7 +236,7 @@ it('closes scheduled winner picks on cancellation', async () => {
 
 it('skips fast simulation targets', async () => {
   await engine.startMatch(matchId, 10)
-  expect((await list()).body.data.items).toEqual([])
+  expect((await list()).body.data.items).toMatchObject([{ predictionType: 'OVER_RUNS_BUCKET', over: 1 }])
   expect(await Window.countDocuments({ matchId, predictionType: 'NEXT_BALL' })).toBe(0)
 })
 
@@ -464,6 +464,70 @@ it('publishes grades only to the verified owner after the transaction commits', 
     if (server.listening) server.close()
   }
 })
+
+const over = (body: object, token = fan) => request(app).post('/api/matches/' + matchId + '/predictions')
+  .set('Authorization', token).send(body)
+const firstOver = { innings: 1, over: 1, bucket: '6-10' }
+
+it('enforces strict M4 fields, roles, one-based targets and concurrent uniqueness', async () => {
+  await over(firstOver).expect(409)
+  await engine.startMatch(matchId)
+  await request(app).post('/api/matches/' + matchId + '/predictions').send(firstOver).expect(401)
+  await over(firstOver, admin).expect(403)
+  for (const changes of [{ bucket: '6_10' }, { innings: 3 }, { over: 0 }, { over: 21 }, { points: 10 }]) {
+    await over({ ...firstOver, ...changes }).expect(400)
+  }
+  await over({ ...firstOver, over: 2 }).expect(409)
+  expect((await Promise.all([over(firstOver), over(firstOver)])).map(r => r.status).sort()).toEqual([201, 409])
+  expect(await Prediction.countDocuments({ matchId })).toBe(1)
+  const original = Window.collection.findOneAndUpdate.bind(Window.collection)
+  const hook = vi.spyOn(Window.collection, 'findOneAndUpdate').mockImplementationOnce(async (...args) => {
+    await engine.prepareDelivery(matchId)
+    return original(...args)
+  })
+  try {
+    await over(firstOver, other).expect(409)
+    expect(hook).toHaveBeenCalled()
+    expect(await BallEvent.countDocuments({ matchId })).toBe(0)
+  } finally { hook.mockRestore() }
+})
+
+it('counts extras and waits for six legal balls, then reconciles exactly once', async () => {
+  await engine.startMatch(matchId)
+  const pick = (await over(firstOver).expect(201)).body.data.prediction
+  const adjacentFan = await account('user')
+  await over({ ...firstOver, bucket: '11+' }, adjacentFan).expect(201)
+  await deliver(0.98)
+  await over(firstOver, await account('user')).expect(409)
+  const next = (await list()).body.data.items.find((w: { over?: number }) => w.over === 2)
+  expect(next).toMatchObject({ innings: 1, cycleId: matchId, allowedSelections: ['0-5', '6-10', '11+'] })
+  await deliver(0.995)
+  for (let i = 0; i < 5; i++) await deliver(0.4)
+  await new SettlementWorker().reconcile(matchId)
+  expect((await get(pick.id)).body.data.prediction.status).toBe('PENDING')
+  await deliver(0.4)
+  const fail = vi.spyOn(PointsLedger.prototype, 'save').mockRejectedValueOnce(new Error('rollback'))
+  try {
+    await expect(new PredictionEvaluator().evaluate(new Types.ObjectId(pick.opportunityId))).rejects.toThrow('rollback')
+  } finally { fail.mockRestore() }
+  expect(await Prediction.findById(pick.id)).toMatchObject({ status: 'PENDING', pointsAwarded: 0 })
+  await Promise.all([new SettlementWorker().reconcile(matchId), new SettlementWorker().reconcile(matchId)])
+  await new SettlementWorker().reconcile(matchId)
+  expect((await get(pick.id)).body.data.prediction).toMatchObject({
+    actualOutcome: '6-10', actualRuns: 8, pointsAwarded: 10, status: 'CORRECT', over: 1,
+  })
+  const board = await request(app).get('/api/matches/' + matchId + '/leaderboard').expect(200)
+  expect(board.body.data.items).toMatchObject([{ totalPoints: 10, rank: 1 },
+    { totalPoints: 3, rank: 2, adjacentPredictions: 1, correctPredictions: 0, accuracyPercent: 0 }])
+  expect(await PointsLedger.countDocuments({ matchId })).toBe(2)
+  expect((await get('me/summary', adjacentFan)).body.data).toMatchObject({ adjacentPredictions: 1, totalPoints: 3 })
+  await over({ ...firstOver, over: 2 }).expect(201)
+  await deliver(0.995)
+  await over({ ...firstOver, over: 2 }, other).expect(409)
+  await engine.cancelMatch(matchId)
+  await new SettlementWorker().reconcile(matchId)
+  expect(await Prediction.findOne({ matchId, overNumber: 1 })).toMatchObject({ status: 'VOID', pointsAwarded: 0 })
+}, 12000)
 
 it('throttles invalid attempts per authenticated account', async () => {
   for (let i = 0; i < 10; i++) await post({}).expect(400)

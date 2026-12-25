@@ -57,14 +57,14 @@ function Cycle({ id, resource }: { id: string; resource: ReturnType<typeof useMa
         retry={feed.error ? feed.refresh : undefined} />}
     <MatchTabs item={item} game={game}>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        {!item.demoCycle && (game.status === 'live' || game.status === 'scheduled') &&
+        {(game.status === 'live' || game.status === 'scheduled') &&
           <a href="#predictions" className="justify-self-start text-sm font-bold text-accent-400 lg:hidden">
             Jump to predictions &darr;
           </a>}
         <LiveScoreboard item={item} game={game} />
         <div className="min-w-0 space-y-5">
-          {!item.demoCycle && <PredictionPanel matchId={id} teams={game.teams} status={game.status}
-            sequence={game.live?.lastEventSequence ?? item.lastEventSequence} />}
+          <PredictionPanel matchId={id} teams={game.teams} status={game.status}
+            sequence={game.live?.lastEventSequence ?? item.lastEventSequence} />
           <aside className="rounded-2xl border border-white/10 bg-navy-900 p-6">
             <h2 className="text-lg font-bold">Match information</h2>
             <dl className="mt-5 space-y-5 text-sm">

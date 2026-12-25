@@ -7,7 +7,7 @@ import { historyQuery, submission } from '../validators/prediction-request.valid
 import { getPrediction, getSummary, listPredictions, submitPrediction } from '../controllers/prediction.controller.js'
 
 const router = Router()
-const writeLimit = rateLimit({
+export const writeLimit = rateLimit({
   windowMs: 10_000, limit: 10, standardHeaders: true, legacyHeaders: false,
   keyGenerator: request => String((request as AuthenticatedRequest).user._id),
   message: { success: false, message: 'Too many prediction attempts', errors: [] },

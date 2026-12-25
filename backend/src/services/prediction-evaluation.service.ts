@@ -1,4 +1,5 @@
 import mongoose, { type Types } from 'mongoose'
+import { bucketPoints, gradeBucket } from '../utils/over-bucket.js'
 import { Prediction } from '../models/prediction.model.js'
 import { PredictionOpportunity, type PredictionOpportunityDocument } from '../models/prediction-opportunity.model.js'
 import { invalidateLeaderboard, notifyOwner, type Evaluation } from '../sockets/prediction-notifications.js'
@@ -11,6 +12,8 @@ async function settle(id: Types.ObjectId, window: PredictionOpportunityDocument)
       .session(session)
     if (!pick) return null
     if (!pick.matchId.equals(window.matchId) || pick.predictionType !== window.predictionType ||
+        (pick.predictionType === 'OVER_RUNS_BUCKET' &&
+          (pick.overNumber !== window.overNumber || pick.inningsNumber !== window.inningsNumber)) ||
         pick.targetSequence !== window.targetSequence || !window.allowedSelections.includes(pick.selection) ||
         pick.submittedAt < window.opensAt || pick.submittedAt >= window.closesAt ||
         pick.lockDeadline.getTime() !== window.closesAt.getTime() ||
@@ -19,12 +22,14 @@ async function settle(id: Types.ObjectId, window: PredictionOpportunityDocument)
     }
 
     const status = window.status === 'VOID' ? 'VOID' :
+      pick.predictionType === 'OVER_RUNS_BUCKET' ? gradeBucket(pick.selection, window.actualOutcome!) :
       pick.selection === window.actualOutcome ? 'CORRECT' : 'INCORRECT'
     // Mongoose adds $where to the update filter alongside the optimistic version.
     pick.$where = { status: 'PENDING' }
     pick.status = status
     if (window.actualOutcome) pick.actualOutcome = window.actualOutcome
-    pick.pointsAwarded = status === 'CORRECT' ? window.rewardPoints : 0
+    if (window.actualRuns != null) pick.actualRuns = window.actualRuns
+    pick.pointsAwarded = bucketPoints(status, window)
     pick.evaluatedAt = new Date()
     await pick.save({ session })
     const ledger = await recordGrade(pick, window.scoringVersion, session)
@@ -32,6 +37,7 @@ async function settle(id: Types.ObjectId, window: PredictionOpportunityDocument)
       predictionId: String(id), ledgerId: String(ledger._id), matchId: String(pick.matchId),
       opportunityId: String(window._id), predictionType: pick.predictionType,
       selection: pick.selection, actualOutcome: pick.actualOutcome ?? null,
+      ...(pick.overNumber != null && { innings: pick.inningsNumber, over: pick.overNumber + 1, actualRuns: pick.actualRuns }),
       status, pointsAwarded: pick.pointsAwarded, evaluatedAt: pick.evaluatedAt.toISOString(),
     }
     return { userId: String(pick.userId), evaluation }
@@ -60,7 +66,8 @@ export class PredictionEvaluator {
       }
     } else if (window.workStatus !== 'READY' || window.status !== outcome.status ||
         window.actualOutcome !== outcome.actualOutcome || window.outcomeEventId !== outcome.outcomeEventId ||
-        window.outcomeMatchVersion !== outcome.outcomeMatchVersion) {
+        window.actualRuns !== outcome.actualRuns || window.firstSequence !== outcome.firstSequence ||
+        window.lastSequence !== outcome.lastSequence || window.outcomeMatchVersion !== outcome.outcomeMatchVersion) {
       throw new Error('Inconsistent settlement evidence')
     }
 
@@ -85,7 +92,7 @@ export class PredictionEvaluator {
         console.warn('Prediction notification failed. Refresh owner history.')
       }
     }
-    if (changed) invalidateLeaderboard(String(window.matchId))
+    if (changed) invalidateLeaderboard(String(window.matchId), !!window.demoCycle)
     if (failure) throw failure
     const done = !(await Prediction.exists(pending))
     await PredictionOpportunity.updateOne({ _id: id, workStatus: 'READY' }, done

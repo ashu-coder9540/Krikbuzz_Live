@@ -19,6 +19,9 @@ import { generateAccessToken } from '../utils/jwt.js'
 import { latestDemo } from '../services/demo-match.service.js'
 import { initializeSocketServer, closeSocketServer } from '../sockets/socket-server.js'
 import { matchBroadcaster } from '../sockets/match-broadcaster.js'
+import { SettlementWorker } from '../services/settlement-worker.js'
+import { Prediction } from '../models/prediction.model.js'
+import { PointsLedger } from '../models/points-ledger.model.js'
 import { DemoScheduler } from './demo-scheduler.js'
 import { simulationManager } from './simulation-runtime.js'
 
@@ -37,7 +40,7 @@ beforeAll(async () => {
   } finally {
     env.MONGODB_TEST_URI = original
   }
-  await Promise.all([Match.init(), BallEvent.init(), Team.init(), Player.init(), PredictionOpportunity.init()])
+  await Promise.all([Match.init(), BallEvent.init(), Team.init(), Player.init(), PredictionOpportunity.init(), Prediction.init(), PointsLedger.init()])
   initializeSocketServer(server)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -45,6 +48,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   if (mongoose.connection.name !== database) throw new Error('Unexpected database')
+  await PredictionOpportunity.deleteMany({ predictionType: 'OVER_RUNS_BUCKET' })
   await BallEvent.deleteMany({ streamId: 'demo' })
   await Match.deleteMany({ demoCycle: { $exists: true } })
 })
@@ -72,7 +76,8 @@ it('bootstraps once without a user and recovers the same public match after shut
     expect((await request(app).get('/api/matches/demo').expect(200)).body.data.match._id).toBe(id)
     expect((await request(app).get('/api/matches/demo/summary').expect(200)).body.data.summary.matchId).toBe(id)
     await request(app).get('/api/matches/demo/leaderboard').expect(200)
-    expect((await request(app).get('/api/matches/demo/prediction-opportunities').expect(200)).body.data.items).toEqual([])
+    const offers = await request(app).get('/api/matches/demo/prediction-opportunities').expect(200)
+    expect(offers.body.data.items).toMatchObject([{ predictionType: 'OVER_RUNS_BUCKET', over: 1, cycleId: id }])
     expect(await simulationManager.recoverPersistedMatches()).toBe(0)
     expect(await simulationManager.start(id)).toBe(false)
     for (const role of ['user', 'admin'] as const) {
@@ -129,7 +134,10 @@ it('streams committed legal and illegal deliveries through rollover, stop and re
     expect(one!.innings[0]).toMatchObject({ legalBalls: 10, runs: 2, wickets: 10 })
     expect(two).toMatchObject({ status: 'live', demoOffset: 13, lastEventSequence: 1 })
     expect(two!.innings[0]).toMatchObject({ wickets: 0, legalBalls: 1, runs: 0 })
-    expect(await PredictionOpportunity.countDocuments()).toBe(0)
+    expect(await PredictionOpportunity.countDocuments({ predictionType: 'NEXT_BALL' })).toBe(0)
+    for (const match of [one!, two!]) {
+      expect(await PredictionOpportunity.countDocuments({ matchId: match._id, opportunityKey: 'bucket:1:0' })).toBe(1)
+    }
     const active = (await request(app).get('/api/matches/demo').expect(200)).body.data.match
     expect(active).toMatchObject({ _id: two!.id, streamSequence: 14, id: 'demo' })
     const old = (await request(app).get('/api/matches/' + one!.id).expect(200)).body.data.match
@@ -160,24 +168,55 @@ it('streams committed legal and illegal deliveries through rollover, stop and re
 
 it('keeps the default delivery cadence with one timer and no overlapping ticks', async () => {
   const times: number[] = []
+  const worker = new SettlementWorker()
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('Missing socket address')
+  const user = await User.create({ name: 'Competition fan', email: 'm4@example.com',
+    password: new Types.ObjectId().toString() + 'Aa!' })
+  const token = generateAccessToken({ id: user.id, role: 'user', email: user.email })
+  const socket = io('http://127.0.0.1:' + address.port, { auth: { token }, autoConnect: false })
+  const updates = vi.fn()
+  const grades = vi.fn()
+  socket.on('leaderboard:updated', updates)
+  socket.on('prediction:evaluated', grades)
   const loop = new DemoScheduler(2500, { next: () => 0.4 }, event => {
+    worker.signal(event)
+    matchBroadcaster.publish(event)
     if (event.type !== 'ball.committed') return
     times.push(performance.now())
-    if (times.length === 3) void loop.stop()
+    if (times.length === 7) void loop.stop()
   }, vi.fn())
   try {
+    const connected = new Promise<void>(resolve => socket.once('connect', resolve))
+    socket.connect()
+    await connected
+    worker.start()
     await Promise.all([loop.start(), loop.start()])
-    await vi.waitFor(() => expect(times).toHaveLength(3), { timeout: 10000 })
+    expect((await socket.timeout(2000).emitWithAck('match:join', { matchId: 'demo' })).success).toBe(true)
+    const send = () => request(app).post('/api/matches/demo/predictions')
+      .set('Authorization', 'Bearer ' + token).send({ innings: 1, over: 1, bucket: '11+' })
+    const pick = (await send().expect(201)).body.data.prediction
+    await send().expect(409)
+    await vi.waitFor(() => expect(times).toHaveLength(7), { timeout: 22000 })
+    await vi.waitFor(() => expect(grades).toHaveBeenCalledTimes(1))
+    expect(grades.mock.calls[0]![0]).toMatchObject({ actualRuns: 6, status: 'ADJACENT', pointsAwarded: 3 })
+    expect(updates).toHaveBeenCalledTimes(1)
+    expect(await PointsLedger.countDocuments({ predictionId: pick.id, points: 3 })).toBe(1)
+    const board = await request(app).get('/api/matches/demo/leaderboard').expect(200)
+    expect(board.body.data.items).toMatchObject([{ rank: 1, adjacentPredictions: 1, totalPoints: 3 }])
+    console.info('Demo M4 post-commit gaps (ms)', times.slice(1).map((t, i) => Math.round(t - times[i]!)))
     for (const [i, timestamp] of times.slice(1).entries()) {
       const gap = timestamp - times[i]!
       expect(gap).toBeGreaterThan(1900)
       expect(gap).toBeLessThanOrEqual(3000)
     }
-    expect(await BallEvent.countDocuments({ streamId: 'demo' })).toBe(3)
+    expect(await BallEvent.countDocuments({ streamId: 'demo' })).toBe(7)
   } finally {
+    socket.disconnect()
     await loop.stop()
+    await worker.stop()
   }
-}, 15000)
+}, 30000)
 
 it('refuses a stray sequence 5 without rewriting the score or deleting evidence', async () => {
   const setup = new DemoScheduler(60, { next: () => 0 }, event => {

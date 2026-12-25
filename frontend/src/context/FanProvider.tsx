@@ -41,12 +41,13 @@ function Awards({ refresh }: { refresh: () => void }) {
     }
   }, [socket, refresh])
   if (!notice) return null
+  const adjacent = notice.status === 'ADJACENT'
   const correct = notice.status === 'CORRECT'
-  const Icon = correct ? CheckCircle2 : notice.status === 'VOID' ? CircleMinus : XCircle
+  const Icon = correct || adjacent ? CheckCircle2 : notice.status === 'VOID' ? CircleMinus : XCircle
   return <div role="status" className="fixed bottom-5 right-4 z-50 flex max-w-[calc(100%-2rem)] items-center gap-3 rounded-2xl border border-white/15 bg-navy-800 p-4 text-sm shadow-2xl">
-    <Icon className={correct ? 'text-accent-400' : notice.status === 'VOID' ? 'text-slate-300' : 'text-red-300'} aria-hidden />
-    <div><p className="caption">{notice.predictionType === 'NEXT_BALL' ? 'Next ball' : 'Match winner'}</p>
-      <strong>{correct ? 'Correct prediction · +' + notice.pointsAwarded + ' pts' :
+    <Icon className={adjacent ? 'text-sky-300' : correct ? 'text-accent-400' : notice.status === 'VOID' ? 'text-slate-300' : 'text-red-300'} aria-hidden />
+    <div><p className="caption">{notice.over ? 'Over ' + notice.over : notice.predictionType === 'NEXT_BALL' ? 'Next ball' : 'Match winner'}</p>
+      <strong>{adjacent ? 'Adjacent bucket +' + notice.pointsAwarded + ' pts' : correct ? 'Correct prediction · +' + notice.pointsAwarded + ' pts' :
         notice.status === 'VOID' ? 'Prediction void' : 'Incorrect prediction'}</strong></div>
     <button aria-label="Dismiss result" onClick={() => setNotice(undefined)} className="p-2"><X size={16} /></button>
   </div>

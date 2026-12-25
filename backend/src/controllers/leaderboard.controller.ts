@@ -4,7 +4,7 @@ import { leaderboard } from '../services/leaderboard.service.js'
 
 export const listRankings: RequestHandler = async (_request, response) => {
   const { params, query } = response.locals.validated
-  const data = await leaderboard(query, params?.matchId)
+  const data = await leaderboard(query, params?.matchId, response.locals.competition)
   response.set('Cache-Control', 'no-store').json({ success: true, message: 'Leaderboard retrieved', data })
 }
 

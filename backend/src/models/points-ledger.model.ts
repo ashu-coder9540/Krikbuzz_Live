@@ -1,11 +1,12 @@
 import mongoose, { Schema, type HydratedDocument } from 'mongoose'
-import { ledgerReasons, type PointsLedgerData } from '../types/prediction.types.js'
+import { predictionTypes, ledgerReasons, type PointsLedgerData } from '../types/prediction.types.js'
 
 export type PointsLedgerDocument = HydratedDocument<PointsLedgerData>
 
 const schema = new Schema<PointsLedgerData>({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
   matchId: { type: Schema.Types.ObjectId, ref: 'Match', required: true, immutable: true },
+  predictionType: { type: String, enum: predictionTypes, immutable: true },
   predictionId: { type: Schema.Types.ObjectId, ref: 'Prediction', required: true, immutable: true },
   opportunityId: { type: Schema.Types.ObjectId, ref: 'PredictionOpportunity', required: true, immutable: true },
   reason: { type: String, enum: ledgerReasons, required: true, immutable: true },
@@ -15,7 +16,10 @@ const schema = new Schema<PointsLedgerData>({
 }, { timestamps: { createdAt: true, updatedAt: false }, strict: 'throw', versionKey: false })
 
 schema.pre('validate', function () {
-  if (this.reason === 'CORRECT' ? this.points <= 0 : this.points !== 0) {
+  if (this.reason === 'ADJACENT' && this.predictionType !== 'OVER_RUNS_BUCKET') {
+    this.invalidate('reason', 'Only over picks can receive partial credit')
+  }
+  if (this.reason === 'CORRECT' || this.reason === 'ADJACENT' ? this.points <= 0 : this.points !== 0) {
     this.invalidate('points', 'Rewards must be positive and incorrect or void entries must record zero')
   }
 })

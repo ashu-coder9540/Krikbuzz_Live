@@ -50,6 +50,21 @@
       "name": "predictionId",
       "value": "",
       "type": "string"
+    },
+    {
+      "name": "m4Innings",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "name": "m4Over",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "name": "m4Cycle",
+      "value": "",
+      "type": "string"
     }
   ]
 }

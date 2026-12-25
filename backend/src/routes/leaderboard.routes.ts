@@ -25,7 +25,9 @@ router.param('matchId', async (request, _response, next, value) => {
 })
 router.get('/leaderboard', validateRequest({ query }), listRankings)
 router.get('/leaderboard/me', authenticate, validateRequest({ query: personal }), personalRanking)
-router.get(['/leaderboard/matches/:matchId', '/matches/:matchId/leaderboard'],
+router.get('/matches/:matchId/leaderboard', validateRequest({ params, query }),
+  (_request, response, next) => { response.locals.competition = true; next() }, listRankings)
+router.get('/leaderboard/matches/:matchId',
   validateRequest({ params, query }), listRankings)
 router.get('/leaderboard/matches/:matchId/me', authenticate,
   validateRequest({ params, query: personal }), personalRanking)

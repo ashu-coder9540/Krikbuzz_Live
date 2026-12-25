@@ -16,7 +16,7 @@ import type { User } from '../types/auth.types'
 import GuestRoute from '../components/GuestRoute'
 import MyPredictions from './MyPredictions'
 
-it.each(['/matches/' + 'a'.repeat(24), '/my-predictions', '//outside.invalid'])(
+it.each(['/matches/demo', '/matches/' + 'a'.repeat(24), '/my-predictions', '//outside.invalid'])(
   'restores an approved destination after the login guard changes identity (%s)', async path => {
     const router = (user: User | null) => <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: { pathname: path } } }]}>
       <AuthContext.Provider value={{ user, isLoading: false, isAuthenticated: !!user, login: vi.fn(), register: vi.fn(), logout: vi.fn() }}>
@@ -131,6 +131,30 @@ it('uses dynamic delivery choices and resets only when a new opportunity arrives
   fireEvent.click(submit())
   await waitFor(() => expect(post).toHaveBeenCalledWith('/predictions',
     { opportunityId: 'o2', selection: 'DOT' }, expect.anything()))
+})
+
+it('keeps the over choice on score refresh and submits the cycle-bound M4 payload', async () => {
+  routes[url] = { ...offer(), items: [{ ...offer().items[0], predictionType: 'OVER_RUNS_BUCKET',
+    innings: 1, over: 9, allowedSelections: ['0-5', '6-10', '11+'], rewardPoints: 10, adjacentPoints: 3 }] }
+  const bucketPick = { ...pick, predictionType: 'OVER_RUNS_BUCKET', innings: 1, over: 9, selection: '6-10' }
+  post.mockResolvedValue(response({ prediction: bucketPick }))
+  const view = render(tree(panel('live')))
+  fireEvent.click(await screen.findByRole('button', { name: '6-10' }))
+  expect(screen.getByText('Adjacent +3 pts')).toBeTruthy()
+  view.rerender(tree(panel('live', 42)))
+  await waitFor(() => expect(calls(url)).toHaveLength(2))
+  expect(screen.getByRole('button', { name: '6-10' }).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(submit())
+  expect(await screen.findByText('Prediction accepted')).toBeTruthy()
+  expect(post).toHaveBeenCalledWith('/matches/' + id + '/predictions',
+    { innings: 1, over: 9, bucket: '6-10' }, expect.anything())
+  routes[url] = { ...offer(), items: [] }
+  routes[history] = page([{ ...bucketPick, actualOutcome: '11+', actualRuns: 12, pointsAwarded: 3, status: 'ADJACENT' }])
+  emit('prediction:evaluated', { ...result, predictionType: 'OVER_RUNS_BUCKET', over: 9, status: 'ADJACENT', pointsAwarded: 3 })
+  view.rerender(tree(panel('live', 43)))
+  expect(await screen.findByText('Adjacent bucket +3 pts')).toBeTruthy()
+  expect(await screen.findByText('12 runs')).toBeTruthy()
+  expect(screen.getByText('adjacent')).toBeTruthy()
 })
 
 it('honors the server clock even when the local date differs', async () => {

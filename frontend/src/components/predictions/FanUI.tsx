@@ -8,6 +8,7 @@ export function FanSkeleton() {
 
 export function GradeBadge({ status }: { status: PickStatus }) {
   const style = {
+    ADJACENT: 'text-sky-300 bg-sky-400/10',
     CORRECT: 'text-accent-400 bg-accent-400/10', INCORRECT: 'text-red-300 bg-red-400/10',
     PENDING: 'text-amber-300 bg-amber-400/10', VOID: 'text-slate-300 bg-white/5',
   }
