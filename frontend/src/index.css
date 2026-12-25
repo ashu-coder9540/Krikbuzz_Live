@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @layer components {
+  .fan-action { @apply mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-accent-400 px-3 py-2 text-sm font-bold text-navy-950 transition hover:bg-green-300 disabled:bg-navy-800 disabled:text-slate-400; }
   .report { @apply min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-navy-900 tabular-nums; }
   .report-heading { @apply flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-4 text-lg font-bold sm:p-5; }
   .report-row { @apply flex items-center justify-between gap-4 border-b border-white/5 px-5 py-4 text-sm last:border-0; }

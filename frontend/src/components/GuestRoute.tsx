@@ -1,7 +1,8 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 
 function GuestRoute() {
+  const location = useLocation()
   const { isAuthenticated, isLoading } = useAuth()
 
   if (isLoading) {
@@ -14,7 +15,12 @@ function GuestRoute() {
     )
   }
 
-  return isAuthenticated ? <Navigate to="/profile" replace /> : <Outlet />
+  if (!isAuthenticated) return <Outlet />
+  // The guard owns the redirect so auth state and an imperative navigation cannot race.
+  const path = location.state?.from?.pathname
+  const destination = typeof path === 'string' &&
+    /^\/(?:matches\/[a-f\d]{24}|my-predictions|admin|profile)$/i.test(path) ? path : '/profile'
+  return <Navigate to={destination} replace />
 }
 
 export default GuestRoute

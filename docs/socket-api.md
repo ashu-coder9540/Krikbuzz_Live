@@ -428,3 +428,17 @@ Refresh the visible global board and any matching scoped board via the
 [read-only APIs](api.md#leaderboard-apis). Refetch on reconnect as notifications
 are best effort. A new pending pick is visible on the next REST read. Submission
 does not send a settlement event. There is no client leaderboard write event.
+
+### Frontend prediction listeners
+
+The shared SocketProvider supplies the only Socket.IO connection. FanProvider
+listens for private evaluation and points events for the current account.
+Prediction IDs deduplicate notices. Ledger IDs deduplicate refreshes. The
+navigation balance comes from the owner summary. The history page and match
+panel reread personal predictions. A leaderboard update schedules one refresh
+for the visible board and personal rank, scoped by match where applicable.
+
+On reconnect or returning to the tab, the client refreshes the currently
+mounted data. The match panel follows the live match sequence and lifecycle
+rather than subscribing to a second delivery feed. Cleanup removes listeners
+and timers when their owner unmounts. See the [manual test](../README.md#predictions-and-rankings).

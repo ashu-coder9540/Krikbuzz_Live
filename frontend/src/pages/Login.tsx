@@ -1,6 +1,6 @@
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../hooks/useAuth'
 import type { ApiErrorResponse } from '../types/auth.types'
@@ -21,15 +21,11 @@ function getErrorMessage(error: unknown): string {
 
 function Login() {
   const { login } = useAuth()
-  const navigate = useNavigate()
-  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
-
-  const destination = location.state?.from?.pathname ?? '/'
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -43,7 +39,6 @@ function Login() {
     setIsSubmitting(true)
     try {
       await login({ email: email.trim(), password })
-      navigate(destination, { replace: true })
     } catch (error) {
       setErrorMessage(getErrorMessage(error))
     } finally {

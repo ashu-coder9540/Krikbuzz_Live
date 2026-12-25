@@ -8,6 +8,7 @@ import { useSocket } from '../hooks/useSocket'
 import { active, matchTime, present } from '../utils/matchPresentation'
 import { ErrorState, MatchStatusBadge, SimulationBar, Skeleton } from '../components/matches/MatchUI'
 import { LiveScoreboard } from '../components/matches/LiveScoreboard'
+import { PredictionPanel } from '../components/predictions/PredictionPanel'
 import { MatchTabs } from '../components/matches/MatchTabs'
 
 function Details({ id }: { id: string }) {
@@ -49,19 +50,27 @@ function Details({ id }: { id: string }) {
       <ErrorState message={(feed.error || 'Connection lost') + '. Showing last known score.'}
         retry={feed.error ? feed.refresh : undefined} />}
     <MatchTabs item={item} game={game}>
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <LiveScoreboard item={item} game={game} />
-      <aside className="rounded-2xl border border-white/10 bg-navy-900 p-6">
-        <h2 className="text-lg font-bold">Match information</h2>
-        <dl className="mt-5 space-y-5 text-sm">
-          <div><dt className="caption">Toss</dt><dd className="mt-1">{winner && item.toss?.tossDecision ?
-            winner.name + ' chose to ' + item.toss.tossDecision : 'Not announced'}</dd></div>
-          <div><dt className="caption">Venue</dt><dd className="mt-1">{item.venue}</dd></div>
-          <div><dt className="caption">Scheduled start</dt><dd className="mt-1">{matchTime(item.scheduledAt)}</dd></div>
-        </dl>
-        {feed.isLoading && <p role="status" className="mt-4 text-sm text-slate-400">Syncing score…</p>}
-      </aside>
-    </div>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        {(game.status === 'live' || game.status === 'scheduled') &&
+          <a href="#predictions" className="justify-self-start text-sm font-bold text-accent-400 lg:hidden">
+            Jump to predictions &darr;
+          </a>}
+        <LiveScoreboard item={item} game={game} />
+        <div className="min-w-0 space-y-5">
+          <PredictionPanel matchId={id} teams={game.teams} status={game.status}
+            sequence={game.live?.lastEventSequence ?? item.lastEventSequence} />
+          <aside className="rounded-2xl border border-white/10 bg-navy-900 p-6">
+            <h2 className="text-lg font-bold">Match information</h2>
+            <dl className="mt-5 space-y-5 text-sm">
+              <div><dt className="caption">Toss</dt><dd className="mt-1">{winner && item.toss?.tossDecision ?
+                winner.name + ' chose to ' + item.toss.tossDecision : 'Not announced'}</dd></div>
+              <div><dt className="caption">Venue</dt><dd className="mt-1">{item.venue}</dd></div>
+              <div><dt className="caption">Scheduled start</dt><dd className="mt-1">{matchTime(item.scheduledAt)}</dd></div>
+            </dl>
+            {feed.isLoading && <p role="status" className="mt-4 text-sm text-slate-400">Syncing score…</p>}
+          </aside>
+        </div>
+      </div>
     </MatchTabs>
   </>
 }

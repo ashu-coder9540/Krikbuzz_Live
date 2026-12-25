@@ -1,10 +1,13 @@
 import { Activity, ArrowUpRight, LogOut, Menu, UserRound, X } from 'lucide-react'
-import { useState } from 'react'
+import { FanContext } from '../context/fan-context'
+import { useContext, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 
 function Navbar() {
   const { isAuthenticated, logout, user } = useAuth()
+  const { totals } = useContext(FanContext)
+  const picks = <>My predictions {totals.data && <span className="ml-1 rounded-full bg-amber-300/10 px-2 py-1 text-xs text-amber-300">{totals.data.totalPoints} pts</span>}</>
   const [menuOpen, setMenuOpen] = useState(false)
 
   function handleLogout() {
@@ -33,10 +36,12 @@ function Navbar() {
           </span>
         </Link>
 
-        <div className="hidden items-center gap-6 md:flex">
+        <div className="hidden items-center gap-4 lg:flex">
           <Link to="/matches" className={linkClass}>
             Matches
           </Link>
+          <Link to="/leaderboard" className={linkClass}>Leaderboard</Link>
+          {isAuthenticated && <Link to="/my-predictions" className={linkClass}>{picks}</Link>}
           {isAuthenticated ? (
             <>
               {user?.role === 'admin' && (
@@ -46,7 +51,7 @@ function Navbar() {
               )}
               <Link to="/profile" className="inline-flex items-center gap-2 text-sm font-medium text-slate-200 hover:text-accent-400">
                 <UserRound aria-hidden="true" size={17} />
-                {user?.name}
+                <span className="max-w-28 truncate">{user?.name}</span>
               </Link>
               <button
                 className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-red-300/30 hover:text-red-200"
@@ -75,7 +80,7 @@ function Navbar() {
         <button
           aria-expanded={menuOpen}
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex size-10 items-center justify-center rounded-lg border border-white/10 text-slate-200 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400 md:hidden"
+          className="inline-flex size-10 items-center justify-center rounded-lg border border-white/10 text-slate-200 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400 lg:hidden"
           onClick={() => setMenuOpen((open) => !open)}
           type="button"
         >
@@ -83,10 +88,12 @@ function Navbar() {
         </button>
 
         {menuOpen && (
-          <div className="absolute inset-x-0 top-full z-20 flex flex-col gap-4 border-b border-white/10 bg-navy-950 px-6 py-5 shadow-xl md:hidden">
+          <div className="absolute inset-x-0 top-full z-20 flex flex-col gap-4 border-b border-white/10 bg-navy-950 px-6 py-5 shadow-xl lg:hidden">
             <Link className={linkClass} onClick={() => setMenuOpen(false)} to="/matches">
               Matches
             </Link>
+            <Link className={linkClass} onClick={() => setMenuOpen(false)} to="/leaderboard">Leaderboard</Link>
+            {isAuthenticated && <Link className={linkClass} onClick={() => setMenuOpen(false)} to="/my-predictions">{picks}</Link>}
             {isAuthenticated ? (
               <>
                 {user?.role === 'admin' && (

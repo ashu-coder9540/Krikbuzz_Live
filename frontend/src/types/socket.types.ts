@@ -1,3 +1,4 @@
+import type { Evaluation, PointsUpdate } from './prediction.types'
 import type { Socket } from 'socket.io-client'
 
 // Wire contracts from backend/src/sockets/match-broadcast.types.ts.
@@ -134,6 +135,9 @@ export type MatchEvent = {
 type ServerEvents = {
   [K in keyof Broadcasts]: (payload: Broadcasts[K]) => void
 } & {
+  'prediction:evaluated': (payload: Evaluation) => void
+  'prediction:points:updated': (payload: PointsUpdate) => void
+  'leaderboard:updated': (payload: { matchId: string }) => void
   'connection:ready': (data: { serverTimestamp: string }) => void
   'auth:expired': () => void
 }

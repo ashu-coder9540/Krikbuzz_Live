@@ -38,7 +38,7 @@ Verify the original challenge requirements before coding.
 | 1 | Setup and Authentication | 15% | Completed |
 | 2 | Cricket Match Engine | 35% | Completed |
 | 3 | Real-Time Match Centre | 55% | Completed |
-| 4 | Predictions and Chat | 75% | Prediction and leaderboard backends complete, UI and chat pending |
+| 4 | Predictions and Chat | 75% | Prediction and leaderboard UI complete, chat pending |
 | 5 | AI Integration and UI | 90% | Pending |
 | 6 | Testing and Deployment | 100% | Pending |
 
@@ -423,18 +423,27 @@ Both collections passed 13 request scenarios each through programmatic replay.
 - [x] Cover accuracy, pagination and ties in isolated tests and update both collections.
 
 See the [REST contracts](api.md#leaderboard-apis) and [socket contract](socket-api.md#leaderboard-updates).
-The leaderboard UI remains a separate task.
+
+## Step 6 - Prediction and Leaderboard UI
+
+- [x] Add fan-only submissions to the public match page with a server-timed countdown.
+- [x] Display authenticated history, filters, points and global rank on `/my-predictions`.
+- [x] Show shared ranks on `/leaderboard` and in the match Rankings tab.
+- [x] Refresh after settlement and reconnect using the shared Socket.IO provider.
+- [x] Verify mobile and desktop layouts and document [manual QA](../README.md#predictions-and-rankings).
+
+Chat and AI remain outside this step.
 
 ## Session 2 - Prediction UI and Leaderboard
 
-- [ ] Create prediction card.
-- [ ] Create countdown timer.
-- [ ] Display prediction options.
-- [ ] Display locked prediction state.
-- [ ] Display prediction result.
+- [x] Create prediction card.
+- [x] Create countdown timer.
+- [x] Display prediction options.
+- [x] Display locked prediction state.
+- [x] Display prediction result.
 - [x] Implement leaderboard calculation.
 - [x] Create leaderboard API.
-- [ ] Create leaderboard UI.
+- [x] Create leaderboard UI.
 - [x] Implement real-time leaderboard updates.
 
 ## Session 3 - Fan Chat

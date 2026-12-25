@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router-dom'
 import AdminRoute from './components/AdminRoute'
 import GuestRoute from './components/GuestRoute'
 import ProtectedRoute from './components/ProtectedRoute'
+import { Leaderboard } from './components/predictions/Leaderboard'
+import MyPredictions from './pages/MyPredictions'
 import MainLayout from './layouts/MainLayout'
 import HomePage from './pages/HomePage'
 import MatchDetailsPage from './pages/MatchDetailsPage'
@@ -17,6 +19,7 @@ function App() {
     <Routes>
       <Route element={<MainLayout />}>
         <Route index element={<HomePage />} />
+        <Route path="leaderboard" element={<main className="match-shell"><Leaderboard /></main>} />
         <Route path="matches" element={<HomePage />} />
         <Route path="matches/:matchId" element={<MatchDetailsPage />} />
         {import.meta.env.DEV && <Route path="dev/live-match" element={<LiveMatchTestPage />} />}
@@ -25,6 +28,7 @@ function App() {
           <Route path="register" element={<Register />} />
         </Route>
         <Route element={<ProtectedRoute />}>
+          <Route path="my-predictions" element={<MyPredictions />} />
           <Route path="profile" element={<Profile />} />
           <Route element={<AdminRoute />}>
             <Route path="admin" element={<AdminPage />} />

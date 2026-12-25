@@ -1,8 +1,8 @@
 # Cricket prediction system design
 
-**Day 4 Steps 1-5 | Predictions, settlement and leaderboards**
+**Day 4 Steps 1-6 | Predictions, settlement, leaderboards and fan UI**
 
-The MVP supports MATCH_WINNER and NEXT_BALL. See [requirements](requirements.md) M3 and M4, [REST contracts](api.md#prediction-apis) and [private socket events](socket-api.md#private-prediction-events). Section 9 describes how the backend computes standings. Prediction and leaderboard UI remain future work.
+The MVP supports MATCH_WINNER and NEXT_BALL. See [requirements](requirements.md) M3 and M4, [REST contracts](api.md#prediction-apis) and [private socket events](socket-api.md#private-prediction-events). Section 9 describes how the backend computes standings. See [frontend synchronization](#frontend-synchronization) for client behavior.
 
 ## 1. Problem statement
 
@@ -326,7 +326,43 @@ Release checks should include two invariants. Every terminal prediction has exac
 3. **Step 3 complete.** Transactional opportunity management, fan admission, owner history and read-only totals. Run `npx --no-install vitest run src/routes/prediction-api.test.ts` after the isolated database setup and cricket seed.
 4. **Step 4 complete.** Automatic evaluation, transactional virtual points, bounded recovery and private notifications. Run `npm test` after the isolated replica-set setup. Resolver cases live in `src/services/prediction-outcome.test.ts`. API integration tests exercise retries, partial work, concurrent workers, cancellation and private Socket.IO delivery.
 5. **Step 5 complete.** Global and match standings, JWT-scoped personal ranks and coalesced settlement notifications. Run `npx --no-install vitest run src/routes/leaderboard-api.test.ts` in backend against the isolated test replica set.
-6. Consider optional types after MVP acceptance.
+6. **Step 6 complete.** Prediction cards, points dashboard, personal history and global and scoped leaderboards. See the [manual workflow](../README.md#predictions-and-rankings).
+7. Consider optional types after MVP acceptance.
+
+### Frontend synchronization
+
+The [typed REST service](../frontend/src/services/prediction.service.ts) uses the
+existing Axios instance and session handling. The [match panel](../frontend/src/components/predictions/PredictionPanel.tsx)
+renders only the allowed selections and sends opportunityId and selection.
+Account and opportunity IDs key the form. The newest owner picks for the match
+restore submitted state. A conflict locks the current form and refreshes server data.
+Only the backend accepts a pick or classifies a delivery.
+
+The countdown projects closesAt onto the local clock using serverTime and the
+request start time. It charges the full round trip against the window, so a slow
+connection can close the UI slightly early. Each tick recomputes from the deadline.
+The form keeps the earliest deadline across refreshes and uses an elapsed-time
+cutoff to guard against wall-clock changes. Visibility restoration refreshes REST
+data. The server may lock earlier, especially at start or pause.
+
+There is no dedicated window broadcast. The existing live match subscription
+provides phase and sequence changes. The panel uses these to fetch opportunities,
+checks unavailable or expired live windows every six seconds while visible, and
+rechecks scheduled matches every 30 seconds. Pauses, innings breaks and terminal
+phases disable entry. Fast simulations may skip next-ball windows entirely.
+
+[FanProvider](../frontend/src/context/FanProvider.tsx) reuses the socket and
+coalesces owner updates. It keeps a bounded deduplication set for grades and
+ledger changes. The navigation balance uses the summary response. Account changes
+clear private results and abort obsolete requests. History uses ten records per
+cursor page. Match details come from one request per distinct uncached match
+on the page, with a bounded cache and ID fallback if metadata is unavailable.
+
+The [leaderboard](../frontend/src/components/predictions/Leaderboard.tsx) reads
+ten rows per page and preserves the server's shared ranks. It refreshes only
+the visible scope after invalidation. Anonymous global viewers poll every
+30 seconds because they have no authenticated room. Pages are independent
+snapshots. Brief notices are best effort. REST is the recovery path.
 
 ### Open decisions for later steps
 

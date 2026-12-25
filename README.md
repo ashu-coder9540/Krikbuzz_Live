@@ -72,7 +72,8 @@ visible page after settlement. This requires MongoDB 5.0+ on a replica set.
 Run `npm test` in `backend` with the isolated seeded replica set. The leaderboard
 suite uses a separate, generated test database on that test server to isolate
 global totals. See [collection testing](docs/thunder-client/README.md#leaderboard-apis).
-Prediction and leaderboard UI, chat and AI remain pending.
+Day 4 Step 6 adds [prediction panels, history and leaderboards](#predictions-and-rankings).
+Chat and AI remain pending.
 
 Use a replica set for match creation and simulation. Set `SIMULATION_INTERVAL_MS=10000`
 for seven-second next-ball windows. Existing faster overrides skip these windows.
@@ -631,6 +632,42 @@ In `backend`, use an isolated test replica set for `npm test`, then run
 match's Commentary tab, disconnect through several deliveries, reconnect
 and compare sequence numbers, scorecard and status with the REST endpoints.
 
+### Predictions and rankings
+
+| Page | Access | Features |
+| --- | --- | --- |
+| `/matches/:matchId` | Public | Live tab with winner or next-ball choices. Sign in with a fan account to submit. |
+| `/matches/:matchId?tab=leaderboard` | Public | Match rankings and your scoped performance when signed in |
+| `/my-predictions` | Signed in | Points, global rank, accuracy, status filters and cursor history |
+| `/leaderboard` | Public | Top three participants and paginated global standings |
+
+The **Rankings** tab uses points from that match only. Equal points share a rank.
+The navigation balance, personal results and ranks come from authenticated REST
+reads. The shared socket prompts refreshes after settlement and reconnection.
+The backend controls the countdown and accepts at most one pick per opportunity.
+
+**Manual check**
+
+1. Run both apps with the development setup above and an isolated seeded replica
+   set. Set `SIMULATION_INTERVAL_MS=10000` or higher on the backend. In the API
+   collection create a simulation-enabled match scheduled several minutes ahead.
+2. Open the match as a guest, check the sign-in prompt and public Rankings tab.
+   Sign in as a fan, choose one of the two teams and submit once. Reload and
+   verify that the stored selection replaces the submit button.
+3. Start play using the admin collection. During an open window choose an outcome
+   on the Live tab. Check the delivery sequence, reward and countdown. Pause,
+   resume and check that an already locked delivery stays closed.
+4. Wait for the committed delivery. Compare the result notice, **My predictions**
+   and the navigation balance. Filter by status and check the next page when
+   available. Compare the match board with the global leaderboard.
+5. Disconnect and reconnect during play, then switch accounts. Verify that
+   private history clears and that totals refresh without duplicate credits.
+   Check keyboard navigation and layouts at 375, 768, 1024 and 1440 px.
+
+Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build` from
+`frontend`. See [frontend synchronization](docs/prediction-system-design.md#frontend-synchronization)
+and the [socket contracts](docs/socket-api.md#private-prediction-events).
+
 ### Match dashboard (Day 3 Step 5)
 
 The dashboard loads nine matches per REST page. All includes paused,
@@ -752,7 +789,7 @@ tokens. See [Socket.IO testing](docs/socket-api.md#testing) for live checks.
 | Day 1 | Project Setup and Authentication | Completed |
 | Day 2 | Cricket Match Engine and REST APIs | Completed |
 | Day 3 | Real-Time Match Centre | Completed |
-| Day 4 | Predictions, Leaderboard and Chat | Prediction and leaderboard backends complete, UI and chat pending |
+| Day 4 | Predictions, Leaderboard and Chat | Prediction and leaderboard UI complete, chat pending |
 | Day 5 | AI Integration and UI Improvements | Pending |
 | Day 6 | Testing, Deployment and Submission | Pending |
 
