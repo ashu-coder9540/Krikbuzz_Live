@@ -126,7 +126,8 @@ describe('live match integration', () => {
 
   it('initializes once with automatic connection disabled', () => {
     expect(initializations).toEqual([[socketOrigin(api.defaults.baseURL!, import.meta.env.VITE_SOCKET_URL),
-      expect.objectContaining({ autoConnect: false, reconnection: true })]])
+      expect.objectContaining({ autoConnect: false, reconnection: true,
+        transports: ['websocket', 'polling'], tryAllTransports: true })]])
   })
 
   it('uses the backend origin for sockets and respects same-origin proxies and overrides', () => {
@@ -134,6 +135,21 @@ describe('live match integration', () => {
     expect(socketOrigin('https://api.example.org/v1/api', ' ')).toBe('https://api.example.org')
     expect(socketOrigin('/api')).toBe(window.location.origin)
     expect(socketOrigin('/api', 'https://live.example.org/')).toBe('https://live.example.org')
+  })
+
+  it('disconnects on page exit and restores one socket after back navigation', async () => {
+    const view = renderHook(() => useSocket(), { wrapper })
+    await act(async () => {})
+    expect(fake.connected).toBe(true)
+    const count = fake.connect.mock.calls.length
+    act(() => { window.dispatchEvent(new PageTransitionEvent('pagehide')) })
+    expect(fake.connected).toBe(false)
+    const restore = () => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    await act(async () => { restore(); restore() })
+    expect(fake.connect).toHaveBeenCalledTimes(count + 1)
+    view.unmount()
+    await act(async () => { restore() })
+    expect(fake.connected).toBe(false)
   })
 
   it('rejoins once on manual retry after automatic retries are exhausted', async () => {

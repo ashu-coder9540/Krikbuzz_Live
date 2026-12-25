@@ -38,7 +38,7 @@ Verify the original challenge requirements before coding.
 | 1 | Setup and Authentication | 15% | Completed |
 | 2 | Cricket Match Engine | 35% | Completed |
 | 3 | Real-Time Match Centre | 55% | Completed |
-| 4 | Predictions and Chat | 75% | Prediction and leaderboard UI complete, chat pending |
+| 4 | Predictions and Leaderboards | 75% | MVP verified, chat deferred |
 | 5 | AI Integration and UI | 90% | Pending |
 | 6 | Testing and Deployment | 100% | Pending |
 
@@ -357,7 +357,7 @@ feat: implement real-time cricket match centre
 
 ---
 
-# Day 4 - Predictions, Leaderboard and Fan Chat
+# Day 4 - Predictions and Leaderboards
 
 Date: 24 December 2026
 Estimated Time: 7-8 Hours
@@ -446,58 +446,29 @@ Chat and AI remain outside this step.
 - [x] Create leaderboard UI.
 - [x] Implement real-time leaderboard updates.
 
-## Session 3 - Fan Chat
+## Step 7 - Real-time chat (deferred)
 
-- [ ] Create Message model.
-- [ ] Implement match-specific chat rooms.
-- [ ] Implement message submission.
-- [ ] Persist chat messages.
-- [ ] Implement chat history.
-- [ ] Create chat interface.
-- [ ] Display usernames and timestamps.
-- [ ] Implement message validation.
-- [ ] Implement rate limiting.
-- [ ] Implement required chat moderation.
-- [ ] Broadcast messages in real time.
+Optional future enhancement. No message persistence, moderation or chat UI is implemented.
 
-## Testing
+## Step 8 - Final integration testing and documentation
 
-- [x] Test valid prediction submission.
-- [x] Test duplicate prediction rejection.
-- [x] Test late prediction rejection.
-- [x] Test concurrent prediction requests.
-- [x] Test repeated settlement.
-- [x] Verify leaderboard accuracy.
-- [ ] Test chat across multiple clients.
-- [ ] Test chat rate limiting.
-- [ ] Test match room isolation.
+- [x] Verify authenticated picks through settlement, ledger totals and both rankings.
+- [x] Check sequence 5 uniqueness, recovery, socket isolation and reconnect.
+- [x] Run [quality checks and browser verification](../README.md#day-4-verification).
+- [x] Review collection contracts and document Day 5 inputs.
 
-## Copilot Prompt
+The predictions and leaderboards MVP is complete. Backend lint findings are recorded
+in the verification notes. Chat is outside the MVP.
 
-Inspect existing match simulation and Socket.IO code.
+### Day 5 inputs
 
-Implement Day 4 only.
-
-Build the prediction system, leaderboard and live fan chat.
-
-Enforce prediction deadlines on the server.
-
-Use database constraints and atomic operations to prevent
-duplicate submissions and duplicate point awards.
-
-Implement persistent chat, validation, rate limiting
-and required moderation.
-
-Write concurrency and integration tests.
-
-## Expected Deliverable
-
-A complete interactive fan engagement system with
-predictions, leaderboard and real-time chat.
-
-## Git Commit
-
-feat: implement predictions leaderboard and fan chat
+Use committed BallEvent records through the match's lastEventSequence. Read
+GET /api/matches/:id/events for gap recovery and deduplicate by match and sequence.
+The summary gives match status and result, scorecard gives batting and bowling,
+commentary provides delivery text and statistics provides aggregates. Use the
+corresponding /summary, /scorecard, /commentary and /statistics endpoints on
+the same match. Align reads with the committed sequence before generating text.
+Keep private picks, user records and credentials out of these inputs. No AI integration yet.
 
 ---
 
@@ -540,7 +511,7 @@ Estimated Time: 7-8 Hours
 - [ ] Add responsive dashboard layout.
 - [ ] Add mobile-friendly tabs.
 - [ ] Improve prediction interface.
-- [ ] Improve chat interface.
+- Deferred with chat - interface.
 - [ ] Add required analytics.
 - [ ] Add run rate charts if time permits.
 - [ ] Improve accessibility.
@@ -609,7 +580,7 @@ Estimated Time: 7-8 Hours
 - [ ] Test concurrent clients.
 - [ ] Test reconnect and missed-event recovery.
 - [ ] Test concurrent predictions.
-- [ ] Test chat moderation.
+- Deferred with chat - moderation tests.
 - [ ] Test AI failure handling.
 - [ ] Review security vulnerabilities.
 
@@ -735,7 +706,7 @@ Do not merge broken code into the main branch.
 - Event persistence.
 - Reconnection and recovery.
 - Predictions and leaderboard.
-- Fan chat.
+- Fan chat (deferred).
 - Required AI features.
 
 ## P1 - High Priority
@@ -825,7 +796,7 @@ Commit message:
 - [ ] Reconnection working.
 - [ ] Predictions working.
 - [ ] Leaderboard working.
-- [ ] Fan chat working.
+- Deferred optional feature - fan chat.
 - [ ] AI features working.
 - [ ] Responsive design verified.
 - [ ] Security reviewed.

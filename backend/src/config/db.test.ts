@@ -12,7 +12,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it.each([undefined, 'mongodb://localhost:27017/', 'mongodb://localhost:27017/app?retryWrites=true'])(
+it.each([undefined, 'mongodb://localhost:27017/', 'mongodb://localhost:27017/app?retryWrites=true',
+  'mongodb://127.0.0.1:27017/app', 'mongodb://localhost/%61pp'])(
   'refuses unsafe test database configuration before connecting (%s)', async uri => {
     vi.stubEnv('MONGODB_TEST_URI', uri)
     const connect = vi.spyOn(mongoose, 'connect').mockRejectedValue(new Error('Unexpected connection'))

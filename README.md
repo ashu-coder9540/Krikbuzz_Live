@@ -15,19 +15,11 @@
 
 ## 📌 Overview
 
-Krikbuzz Live is an AI-powered, real-time cricket match
-centre designed to provide an interactive and engaging
-experience for cricket fans.
-
-The platform aims to combine live cricket scores,
-ball-by-ball commentary, match statistics, real-time
-predictions, leaderboards, fan chat and AI-generated
-match insights in a single application.
-
-The project demonstrates event-driven architecture,
-real-time communication, secure authentication,
-database management, concurrency handling and
-Generative AI integration.
+Krikbuzz Live is a real-time cricket match centre with live scores,
+ball-by-ball commentary, match statistics, virtual-point predictions
+and leaderboards. Guests can follow matches and rankings. Signed-in
+fans can submit predictions and track their results. Fan chat is
+deferred and AI-generated match insights are planned for Day 5.
 
 ## 🎯 Problem Statement
 
@@ -73,7 +65,7 @@ Run `npm test` in `backend` with the isolated seeded replica set. The leaderboar
 suite uses a separate, generated test database on that test server to isolate
 global totals. See [collection testing](docs/thunder-client/README.md#leaderboard-apis).
 Day 4 Step 6 adds [prediction panels, history and leaderboards](#predictions-and-rankings).
-Chat and AI remain pending.
+Day 4 Step 8 verifies the [full prediction workflow](#day-4-verification). Real-time chat is deferred. Gemini is planned for Day 5.
 
 Use a replica set for match creation and simulation. Set `SIMULATION_INTERVAL_MS=10000`
 for seven-second next-ball windows. Existing faster overrides skip these windows.
@@ -118,7 +110,7 @@ See [local prediction QA](docs/thunder-client/README.md#prediction-apis).
 - Correct prediction statistics.
 - Match-specific leaderboards.
 
-### 💬 Live Fan Chat
+### 💬 Live Fan Chat (deferred, not implemented)
 
 - Match-specific chat rooms.
 - Real-time messaging.
@@ -184,7 +176,7 @@ flowchart TD
     D[Authentication Service]
     E[Cricket Match Engine]
     F[Prediction Service]
-    G[Chat Service]
+    G[Chat Service - deferred]
     H[AI Service]
     I[(MongoDB Atlas)]
     J[Gemini API]
@@ -277,7 +269,7 @@ krikbuzz-live/
 | PredictionOpportunity | Match windows, allowed selections and frozen rewards |
 | Prediction | One selection per user and opportunity, with the final grade |
 | PointsLedger | One entry per settled prediction, including zero-point outcomes |
-| Messages | Match-specific chat messages |
+| Messages | Deferred with chat |
 | AISummaries | AI-generated match summaries |
 
 ## 🚀 Getting Started
@@ -741,12 +733,39 @@ HttpOnly, Secure, SameSite cookies for production auth.
 
 ## 🧪 Testing
 
+### Day 4 verification
+
+On 26 December 2026 the isolated backend run passed 216 tests. The separate
+integration (9) and Socket.IO (29) runs repeat subsets of that total. Frontend
+passed 92 tests. Both full suites had zero failures and zero skips. Both
+typechecks, both production builds and frontend lint passed. Backend has no
+lint script. Running the frontend ESLint configuration against backend/src
+reported 15 existing findings in ball-event.model, scorecard.service,
+ball-generator and socket-server.test (unused symbols, prefer-const and explicit any).
+
+For a browser check, use the [collection workflow](docs/thunder-client/README.md#prediction-apis)
+on a disposable server. Sign in as a fan, open a scheduled match, submit a winner,
+then start as admin in another session. Select a next-ball option. Disconnect
+and reconnect before the delivery. Check that the timer locks, commentary
+advances, the owner receives the result and the Rankings tab agrees with the
+match board. Compare /my-predictions and /leaderboard with personal REST totals.
+Test a hard navigation after login and browser Back with a single active socket.
+
+The local Chrome run used a deterministic T20 with ten wickets followed by a
+successful chase. Two correct picks earned 10 and 100 points. History, global
+and match boards showed 110 points and rank 1. Scheduled and live panels,
+match rankings, history and global rankings passed horizontal overflow checks
+at 375, 768, 1024 and 1440 CSS pixels. This was a local accelerated run,
+not a production load test or a visual review on physical devices.
+
 ### Isolated test setup
 
 Use a fresh PowerShell terminal in `backend`. Configure a disposable
 replica set database with its own name in `MONGODB_TEST_URI`. Verify
 the destination before seeding. The test guard rejects missing, unnamed
-and matching host/database targets. It cannot detect all host aliases.
+and same-name databases even across host aliases. Use a dedicated disposable
+server and test-only credentials. The guard cannot identify an unrelated database
+containing valuable data. Never point either test seeding or Vitest at a demo server.
 Vitest and test mode never fall back to `MONGODB_URI`.
 
 ```powershell
@@ -789,7 +808,7 @@ tokens. See [Socket.IO testing](docs/socket-api.md#testing) for live checks.
 | Day 1 | Project Setup and Authentication | Completed |
 | Day 2 | Cricket Match Engine and REST APIs | Completed |
 | Day 3 | Real-Time Match Centre | Completed |
-| Day 4 | Predictions, Leaderboard and Chat | Prediction and leaderboard UI complete, chat pending |
+| Day 4 | Predictions and Leaderboards | MVP verified, chat deferred |
 | Day 5 | AI Integration and UI Improvements | Pending |
 | Day 6 | Testing, Deployment and Submission | Pending |
 

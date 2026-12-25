@@ -57,6 +57,13 @@ export function SocketProvider({ children }: PropsWithChildren) {
     }
     const exhausted = () => failed(new Error('Automatic retries exhausted'))
     const opening = () => setConnection({ status: 'connecting', error: null })
+    // A full navigation can suspend the document without unmounting React.
+    const hide = () => { socket.disconnect() }
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) open()
+    }
+    window.addEventListener('pagehide', hide)
+    window.addEventListener('pageshow', restore)
 
     socket.on('connect', connected).on('disconnect', disconnected).on('connect_error', failed)
       .on('auth:expired', expired)
@@ -65,6 +72,8 @@ export function SocketProvider({ children }: PropsWithChildren) {
     // mounted so their disconnect/connect handlers can reconcile missed balls.
     open()
     return () => {
+      window.removeEventListener('pagehide', hide)
+      window.removeEventListener('pageshow', restore)
       socket.off('connect', connected).off('disconnect', disconnected).off('connect_error', failed)
         .off('auth:expired', expired)
       socket.io.off('open', opening).off('reconnect_attempt', reconnecting).off('reconnect_failed', exhausted)

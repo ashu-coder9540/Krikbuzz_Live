@@ -18,7 +18,7 @@ import { BallEvent } from '../models/ball-event.model.js'
 import { Prediction } from '../models/prediction.model.js'
 import { PredictionOpportunity as Window } from '../models/prediction-opportunity.model.js'
 import { PointsLedger } from '../models/points-ledger.model.js'
-import { generateAccessToken } from '../utils/jwt.js'
+import { matchBroadcaster } from '../sockets/match-broadcaster.js'
 import { MatchPersistenceService } from '../services/match-persistence.service.js'
 import { MatchSimulator } from '../simulator/match-simulator.js'
 
@@ -34,12 +34,14 @@ let selection: string
 let fixture: Record<string, unknown>
 
 async function account(role: 'admin' | 'user') {
+  const password = new Types.ObjectId().toString() + 'Aa!'
   const user = await User.create({
     role, name: 'Prediction tester', email: new Types.ObjectId() + '@example.com',
-    password: new Types.ObjectId().toString() + 'Aa!',
+    password,
   })
   users.push(user._id)
-  return 'Bearer ' + generateAccessToken({ id: String(user._id), email: user.email, role })
+  const login = await request(app).post('/api/auth/login').send({ email: user.email, password }).expect(200)
+  return 'Bearer ' + login.body.data.accessToken
 }
 
 const list = () => request(app).get('/api/matches/' + matchId + '/prediction-opportunities').expect(200)
@@ -255,8 +257,23 @@ it('settles a deterministic full match, winner and final ball using committed re
   await engine.resumeAfterInningsBreak(matchId)
   const ball = (await list()).body.data.items[0]
   await post({ opportunityId: ball.id, selection: 'RUNS' }).expect(201)
-  expect((await deliver(0.4))?.matchCompleted).toBe(true)
-  await new SettlementWorker().reconcile(matchId)
+  const worker = new SettlementWorker()
+  const scan = worker.reconcile.bind(worker)
+  vi.spyOn(worker, 'reconcile').mockImplementation(() => scan(matchId))
+  worker.start()
+  try {
+    const simulator = new MatchSimulator(engine, { next: () => 0.4 }, event => worker.signal(event))
+    expect((await simulator.runOneDelivery(matchId))?.matchCompleted).toBe(true)
+    await vi.waitFor(async () => {
+      expect(await PointsLedger.countDocuments({ matchId })).toBe(3)
+    }, { timeout: 3000 })
+  } finally {
+    await worker.stop()
+  }
+  for (const scope of ['', '/matches/' + matchId]) {
+    const board = await request(app).get('/api/leaderboard' + scope + '/me').set('Authorization', fan).expect(200)
+    expect(board.body.data.entry).toMatchObject({ totalPoints: 110, accuracyPercent: 100, rank: scope ? 1 : expect.any(Number) })
+  }
   expect((await get(winner.id)).body.data.prediction).toMatchObject({
     status: 'CORRECT', actualOutcome: fixture.teamBId, pointsAwarded: 100, evaluatedAt: expect.any(String),
   })
@@ -419,6 +436,12 @@ it('publishes grades only to the verified owner after the transaction commits', 
       expect((await socket.timeout(2000).emitWithAck('match:join', { matchId })).success).toBe(true)
     }
     const owner = viewers[0]!.socket
+    const reconnected = new Promise<void>(resolve => owner.once('connect', resolve))
+    owner.io.engine.close()
+    await reconnected
+    expect((await owner.timeout(2000).emitWithAck('match:join', { matchId })).success).toBe(true)
+    const live = ['match:ball', 'match:score:update', 'leaderboard:updated'].map(name =>
+      new Promise<void>(resolve => owner.once(name, () => resolve())))
     const grade = new Promise<unknown>(resolve => owner.once('prediction:evaluated', resolve)).then(async payload => {
       expect(await PointsLedger.exists({ predictionId })).toBeTruthy()
       expect(payload).toMatchObject({ predictionId, actualOutcome: 'DOT', status: 'CORRECT', pointsAwarded: 10 })
@@ -428,8 +451,9 @@ it('publishes grades only to the verified owner after the transaction commits', 
     await new MatchSimulator(engine, { next: () => 0 }, event => {
       worker.signal(event)
       worker.signal(event)
+      matchBroadcaster.publish(event)
     }).runOneDelivery(matchId)
-    await Promise.all([grade, points])
+    await Promise.all([grade, points, ...live])
     await worker.stop()
     await Promise.all(viewers.map(({ socket }) => socket.timeout(2000).emitWithAck('connection:ping')))
     expect(viewers.map(v => v.events)).toEqual([['prediction:evaluated', 'prediction:points:updated'], [], []])

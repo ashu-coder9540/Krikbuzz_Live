@@ -442,3 +442,13 @@ On reconnect or returning to the tab, the client refreshes the currently
 mounted data. The match panel follows the live match sequence and lifecycle
 rather than subscribing to a second delivery feed. Cleanup removes listeners
 and timers when their owner unmounts. See the [manual test](../README.md#predictions-and-rankings).
+
+### Browser navigation and recovery
+
+The shared client uses the API origin, tries WebSocket first and retains
+polling fallback. A hard navigation during the initial polling upgrade could
+leave an extra server session until heartbeat expiry. The provider disconnects
+on pagehide and reopens on a persisted pageshow with active consumers.
+An abrupt network loss can still require heartbeat cleanup. On reconnect,
+rejoin match rooms, recover committed sequences and refresh private totals
+over REST. Use [the browser checklist](../README.md#day-4-verification).

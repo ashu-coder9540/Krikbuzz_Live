@@ -79,7 +79,7 @@ Use one opportunity per match and canonical key. Examples are `winner`, `ball:43
 | Toss | Future unrevealed toss with a fixed deadline | Before the winner is drawn or disclosed |
 | Over types | Immediately before a new over, while no delivery in that over exists | Before generating its first attempt |
 
-**Timing.** The [runtime](../backend/src/config/env.ts) defaults to 10,000 ms between deliveries and 10,000 ms between innings. [Prediction configuration](../backend/src/config/prediction.config.ts) allows 7,000 ms for entry with a minimum 3,000 ms margin. Faster simulations skip next-ball opportunities. Winner windows remain available. Network and commit latency consume usable time. Application clocks set UTC opening and closing timestamps and should be synchronized to MongoDB. The REST server returns database time. A deadline immediately ends eligibility even if the stored OPEN state changes to LOCKED only at the next lifecycle transition. No backfill runs for existing matches.
+**Timing.** The [runtime](../backend/src/config/env.ts) defaults to 10,000 ms between deliveries and 10,000 ms between innings. [Prediction configuration](../backend/src/config/prediction.config.ts) allows 7,000 ms for entry with a minimum 3,000 ms margin. Faster simulations skip next-ball opportunities. Winner windows remain available. Network and commit latency consume usable time. MongoDB supplies the opening time. The scheduled start sets the winner deadline and a fixed offset sets the ball deadline. PREDICTION_WINDOW_MS is not an environment option. The local 20,000 ms interval leaves a nominal 13,000 ms after the seven-second window. The REST server returns database time. A deadline immediately ends eligibility even if the stored OPEN state changes to LOCKED only at the next lifecycle transition. No backfill runs for existing matches.
 
 **Delivery identity.** Read `Match.lastEventSequence + 1` at the transition that opens the window. The sequence spans both innings. If sequence 42 was a wide and 43 is a no-ball, each consumes its own opportunity even if the next legal ball repeats the notation. Sequence 44 receives a new key. Do not predict the next *legal* ball unless a separate opportunity defines it.
 
@@ -327,7 +327,25 @@ Release checks should include two invariants. Every terminal prediction has exac
 4. **Step 4 complete.** Automatic evaluation, transactional virtual points, bounded recovery and private notifications. Run `npm test` after the isolated replica-set setup. Resolver cases live in `src/services/prediction-outcome.test.ts`. API integration tests exercise retries, partial work, concurrent workers, cancellation and private Socket.IO delivery.
 5. **Step 5 complete.** Global and match standings, JWT-scoped personal ranks and coalesced settlement notifications. Run `npx --no-install vitest run src/routes/leaderboard-api.test.ts` in backend against the isolated test replica set.
 6. **Step 6 complete.** Prediction cards, points dashboard, personal history and global and scoped leaderboards. See the [manual workflow](../README.md#predictions-and-rankings).
-7. Consider optional types after MVP acceptance.
+7. Real-time chat is deferred.
+8. **Step 8 verified.** See [integration results](../README.md#day-4-verification).
+   The full-match test uses REST login and committed simulator signals. It checks
+   the ledger and both personal standings after the worker settles. The socket
+   test breaks the transport, rejoins and checks owner-only grades alongside
+   public score and leaderboard signals. Replays cannot create another credit
+   because the pending transition and unique ledger write commit together.
+
+### Sequence conflict regression
+
+The read-model test deliberately inserts a fifth event beyond the committed
+cursor of four. An interrupted suite could leave that sequence occupied on a
+recoverable match. This explains the failure mechanism without establishing
+the provenance of any historical record. Disable simulation before inserting
+the marker, register fixture cleanup and use a dedicated test replica set.
+The regression checks that recovery cannot start that fixture, a duplicate
+fails on the sequence index, and after removing only the test marker a real
+fifth delivery commits and replays once. For existing inconsistencies stop
+and report the match ID and cursor. Never remove events automatically.
 
 ### Frontend synchronization
 

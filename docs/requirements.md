@@ -822,14 +822,15 @@ JWT_SECRET=
 JWT_EXPIRES_IN=1d
 GEMINI_API_KEY=
 CLIENT_URL=http://localhost:5173
-SIMULATION_INTERVAL_MS=3000
+SIMULATION_INTERVAL_MS=10000
 
 Frontend .env.example:
 
 VITE_API_URL=http://localhost:5000/api
 VITE_SOCKET_URL=http://localhost:5000
 
-The simulation interval is a proposed development default.
+The development default is 10000 ms. Intervals below 10000 ms
+skip next-ball prediction windows. The window itself lasts 7000 ms.
 Use the challenge-specified interval for submission.
 
 ## 16. Testing Requirements

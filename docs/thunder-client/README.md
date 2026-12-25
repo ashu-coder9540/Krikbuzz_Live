@@ -173,3 +173,14 @@ userToken, adminToken and matchId. Keep account credentials and tokens local.
 
 Run `npm test` in backend with the isolated MongoDB test setup to verify
 post-commit Socket.IO delivery, room isolation and rollback behavior.
+
+### Final integration check
+
+Run on a disposable replica set. Use a simulation interval of at least 10000 ms.
+The 20000 ms QA setting still accepts next-ball picks for only 7000 ms.
+Save the winner ID separately before the next submission replaces predictionId.
+Keep the match open in a fan browser and a guest browser. After reconnect,
+verify public scores in both, private grade only for the owner, and check
+the [REST totals](../api.md#cross-checking-predictions-and-rankings). A
+single fan with two correct default picks in a fresh match earns 110 match
+points. Do not force results or assume both picks will win during random play.

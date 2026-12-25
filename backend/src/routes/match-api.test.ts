@@ -357,6 +357,20 @@ describe('Match and Team REST API integration', () => {
     expect(statsAfterUncommittedInsert.status).toBe(200)
     expect(statsAfterUncommittedInsert.body.data.statistics.innings[0].boundaryCount)
       .toEqual({ fours: 1, sixes: 0, total: 1 })
+
+    // A leftover marker would block the first real tick after restart.
+    const manager = new SimulationManager(persistence, new SeededRandomGenerator(5))
+    expect(await manager.start(scheduledMatchId)).toBe(false)
+    await expect(BallEvent.create({ ...marker.toObject(), _id: new Types.ObjectId(),
+      eventId: 'duplicate-' + marker.id })).rejects.toMatchObject({ code: 11000, keyPattern: { sequenceNumber: 1 } })
+    await BallEvent.deleteOne({ _id: marker._id, matchId: scheduledMatchId })
+    await Match.updateOne({ _id: scheduledMatchId }, { $set: { simulationEnabled: true } })
+    const tick = await new MatchSimulator(persistence, new SeededRandomGenerator(5)).runOneDelivery(scheduledMatchId)
+    expect(tick?.match.lastEventSequence).toBe(5)
+    expect(await BallEvent.countDocuments({ matchId: scheduledMatchId, sequenceNumber: 5 })).toBe(1)
+    const replay = await request(app).get(`/api/matches/${scheduledMatchId}/events`)
+      .query({ afterSequence: 4, limit: 2 }).expect(200)
+    expect(replay.body.data.items).toHaveLength(1)
   })
 
   it('validates match IDs and returns 404 for missing match read models', async () => {

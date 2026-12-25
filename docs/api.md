@@ -650,3 +650,14 @@ between reads. See [aggregation details](prediction-system-design.md#leaderboard
 Invalid IDs, unknown parameters and malformed pagination return 400. Personal
 routes require a valid JWT or return 401. Unknown matches return 404 and
 throttled requests return 429. No request can set a score, rank or participant ID.
+
+### Cross-checking predictions and rankings
+
+After POST /api/predictions, save the returned prediction ID before listing
+another opportunity. After settlement compare GET /api/predictions/:id with
+GET /api/predictions/me/summary and GET /api/leaderboard/me. Compare the
+history filtered by matchId with GET /api/leaderboard/matches/:matchId/me.
+Points come from the ledger and accuracy excludes pending and void entries.
+Shared rank is computed before paging. Private notifications and public
+leaderboard invalidations arrive after commit and can be missed. Refetch
+after reconnect. See [manual checks](thunder-client/README.md#prediction-apis).
