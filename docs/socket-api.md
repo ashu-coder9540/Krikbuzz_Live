@@ -362,3 +362,69 @@ The suite uses two clients in a match room and another client in a different
 match room to verify isolation. It also verifies lifecycle and wide-delivery
 payloads. Normal HTTP tools such as Thunder Client and Postman cannot validate
 room membership or Socket.IO event delivery.
+
+## Private prediction events
+
+After the transaction commits, the server sends both events to
+`user:<verifiedUserId>` using the existing JWT-authenticated room. All connected
+sessions for that owner can receive them. Guests and unrelated match viewers
+receive neither. No client event can join a private room, grade a pick or grant points.
+
+Example `prediction:evaluated` payload
+
+```json
+{
+  "predictionId": "cccccccccccccccccccccccc",
+  "opportunityId": "bbbbbbbbbbbbbbbbbbbbbbbb",
+  "matchId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+  "ledgerId": "dddddddddddddddddddddddd",
+  "predictionType": "NEXT_BALL",
+  "selection": "BOUNDARY",
+  "actualOutcome": "BOUNDARY",
+  "status": "CORRECT",
+  "pointsAwarded": 10,
+  "evaluatedAt": "2026-12-25T10:00:10.200Z"
+}
+```
+
+The status is CORRECT, INCORRECT or VOID. Void outcomes are null. MATCH_WINNER
+uses team IDs. NEXT_BALL uses the same six selections as the public window.
+
+Example `prediction:points:updated` payload
+
+```json
+{
+  "predictionId": "cccccccccccccccccccccccc",
+  "matchId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+  "ledgerId": "dddddddddddddddddddddddd",
+  "pointsAwarded": 10,
+  "evaluatedAt": "2026-12-25T10:00:10.200Z"
+}
+```
+
+This event reports the individual ledger entry, including zero-point grades.
+Deduplicate by ledgerId. Refresh `GET /api/predictions/me/summary` for the balance.
+Delivery is best effort. After reconnect, retrieve `GET /api/predictions/me`
+and summary using the current access token. Private events do not advance
+the match delivery sequence. Run `npm test` against the isolated seeded replica
+set to exercise the owner, unrelated account and guest in one match room.
+
+## Leaderboard updates
+
+The server sends `leaderboard:updated` once per evaluator batch with at least one
+committed grade. A partially successful batch still invalidates standings.
+A fully rolled-back batch or replay of settled picks sends nothing.
+
+```json
+{ "matchId": "aaaaaaaaaaaaaaaaaaaaaaaa" }
+```
+
+The event goes to the union of the affected match room and a server-controlled
+room for authenticated connections. A signed-in match viewer receives one copy.
+An unrelated guest receives none. The payload carries no user identity, selection,
+private grade, points or ranking table.
+
+Refresh the visible global board and any matching scoped board via the
+[read-only APIs](api.md#leaderboard-apis). Refetch on reconnect as notifications
+are best effort. A new pending pick is visible on the next REST read. Submission
+does not send a settlement event. There is no client leaderboard write event.

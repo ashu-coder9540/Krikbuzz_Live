@@ -818,6 +818,244 @@
               }
             }
           ]
+        },
+        {
+          "name": "Verify next ball after delivery (expect 200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/predictions/me?limit=20&matchId={{matchId}}&predictionType=NEXT_BALL",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Latest pick has settled\", () => {",
+                  "  const pick = pm.response.json().data.items[0];",
+                  "  pm.expect(pick.predictionType).to.eql(\"NEXT_BALL\");",
+                  "  pm.expect(pick.status).to.be.oneOf([\"CORRECT\", \"INCORRECT\", \"VOID\"]);",
+                  "  pm.expect(pick.evaluatedAt).to.be.a(\"string\");",
+                  "  if (pick.status === \"CORRECT\") pm.expect(pick.pointsAwarded).to.be.above(0);",
+                  "  else pm.expect(pick.pointsAwarded).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify winner after completion (expect 200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/predictions/me?limit=20&matchId={{matchId}}&predictionType=MATCH_WINNER",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Latest pick has settled\", () => {",
+                  "  const pick = pm.response.json().data.items[0];",
+                  "  pm.expect(pick.predictionType).to.eql(\"MATCH_WINNER\");",
+                  "  pm.expect(pick.status).to.be.oneOf([\"CORRECT\", \"INCORRECT\", \"VOID\"]);",
+                  "  pm.expect(pick.evaluatedAt).to.be.a(\"string\");",
+                  "  if (pick.status === \"CORRECT\") pm.expect(pick.pointsAwarded).to.be.above(0);",
+                  "  else pm.expect(pick.pointsAwarded).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Leaderboard APIs",
+      "item": [
+        {
+          "name": "Get global leaderboard (expect 200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/leaderboard",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Leaderboard page\", () => pm.expect(pm.response.json().data.items).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get paginated leaderboard (expect 200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/leaderboard?page=2&limit=2",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Leaderboard page\", () => pm.expect(pm.response.json().data.items).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get match leaderboard (expect 200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/leaderboard/matches/{{matchId}}",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Leaderboard page\", () => pm.expect(pm.response.json().data.items).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my global ranking (expect 200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/leaderboard/me",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Personal rank\", () => pm.expect(pm.response.json().data.entry).to.have.property(\"rank\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my match ranking (expect 200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/leaderboard/matches/{{matchId}}/me",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Personal rank\", () => pm.expect(pm.response.json().data.entry).to.have.property(\"rank\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid match ID (expect 400)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/leaderboard/matches/invalid",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unauthorized personal ranking (expect 401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/leaderboard/me",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

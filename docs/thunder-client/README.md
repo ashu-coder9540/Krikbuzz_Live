@@ -135,7 +135,41 @@ for the other fan in secondUserToken. Never share exported credentials or tokens
    opportunityId for Closed winner (409). Then list again and submit next ball within
    seven seconds. If the list is empty, wait for the next delivery and refresh.
 6. Check the status assertions and captured variables after each response. If the client
-   does not apply a capture, copy the indicated field locally. Picks stay PENDING.
+   does not apply a capture, copy the indicated field locally. New picks begin as PENDING.
+7. After the delivery commits, run **Verify next ball after delivery**. Repeat after
+   the next recovery sweep if needed. Compare the latest selection and actualOutcome
+   against the persisted sequence. Confirm evaluatedAt and pointsAwarded. The default
+   for a correct ball is 10. Incorrect and void picks earn zero.
+8. Retrieve **My points summary**. Compare totalPoints with the previous balance,
+   taking any other settled matches into account. Pending and void picks do not affect
+   accuracy. Run the summary again to verify the balance stays stable.
+9. Allow play to finish. Run **Verify winner after completion** and **My predictions**.
+   The correct winner earns the frozen reward (default 100). A tie or cancellation
+   voids winner picks. On cancellation, a committed delivery keeps its grade. Refresh
+   the summary. To test cancellation separately, use another scheduled test match.
 
-The 13 requests are meant for staged execution. Running the whole folder at once
+The 15 requests are meant for staged execution. Running the whole folder at once
 cannot reproduce both scheduled and live windows. See [REST examples](../api.md#prediction-apis).
+
+## Leaderboard APIs
+
+Import the updated Thunder collection and local environment as above, or import
+`docs/postman/Krikbuzz-Live.postman_collection.json` into Postman. Reuse baseUrl,
+userToken, adminToken and matchId. Keep account credentials and tokens local.
+
+1. Create a scheduled test match as admin. Set matchId and run Get match leaderboard.
+   A fresh match has no entries. Use a fan token for Get my match ranking and check
+   for a null rank.
+2. Follow the prediction workflow above. Submit picks as two fans. Retrieve the
+   public match board before grading to verify participation with zero points.
+3. After settlement, run Get global leaderboard, Get paginated leaderboard,
+   Get match leaderboard, Get my global ranking and Get my match ranking.
+   Compare your global totals with My points summary. For match checks, filter
+   My predictions by matchId. Equal points share rank even across pages.
+4. Run Invalid match ID (400) and Unauthorized personal ranking (401). Disable
+   inherited credentials for the unauthorized request. Public rows must contain
+   no email, password, role or private selection.
+5. Repeat after completion or cancellation to confirm already earned points remain.
+
+Run `npm test` in backend with the isolated MongoDB test setup to verify
+post-commit Socket.IO delivery, room isolation and rollback behavior.

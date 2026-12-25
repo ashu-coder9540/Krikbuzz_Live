@@ -59,7 +59,20 @@ Day 4 Step 2 adds the [prediction database models](docs/prediction-system-design
 and versioned virtual rewards. The MVP prioritizes match winner and
 next-ball picks. Day 4 Step 3 adds [prediction REST APIs](docs/api.md#prediction-apis)
 for public windows, fan submissions, private history and ledger summaries.
-Evaluation, points awards, standings, chat and AI remain pending.
+Day 4 Step 4 adds [automatic settlement](docs/prediction-system-design.md#10-event-evaluation-workflow).
+The backend reads committed results, grades pending picks and writes one virtual
+points entry per pick. It checks unfinished work on startup and every five seconds.
+[Private notifications](docs/socket-api.md#private-prediction-events) follow commit.
+Day 4 Step 5 adds [public global and match leaderboards](docs/api.md#leaderboard-apis)
+and authenticated personal ranks. Tied points share a rank. The API computes
+totals from the points ledger and statistics from predictions. Listen for
+[leaderboard updates](docs/socket-api.md#leaderboard-updates) and refetch the
+visible page after settlement. This requires MongoDB 5.0+ on a replica set.
+
+Run `npm test` in `backend` with the isolated seeded replica set. The leaderboard
+suite uses a separate, generated test database on that test server to isolate
+global totals. See [collection testing](docs/thunder-client/README.md#leaderboard-apis).
+Prediction and leaderboard UI, chat and AI remain pending.
 
 Use a replica set for match creation and simulation. Set `SIMULATION_INTERVAL_MS=10000`
 for seven-second next-ball windows. Existing faster overrides skip these windows.
@@ -739,7 +752,7 @@ tokens. See [Socket.IO testing](docs/socket-api.md#testing) for live checks.
 | Day 1 | Project Setup and Authentication | Completed |
 | Day 2 | Cricket Match Engine and REST APIs | Completed |
 | Day 3 | Real-Time Match Centre | Completed |
-| Day 4 | Predictions, Leaderboard and Chat | Prediction REST APIs complete, settlement and UI pending |
+| Day 4 | Predictions, Leaderboard and Chat | Prediction and leaderboard backends complete, UI and chat pending |
 | Day 5 | AI Integration and UI Improvements | Pending |
 | Day 6 | Testing, Deployment and Submission | Pending |
 

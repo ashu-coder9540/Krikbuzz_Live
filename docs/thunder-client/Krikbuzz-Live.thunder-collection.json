@@ -43,6 +43,11 @@
       "_id": "krikbuzz-predictions",
       "name": "Prediction APIs",
       "containerId": ""
+    },
+    {
+      "_id": "krikbuzz-leaderboard",
+      "name": "Leaderboard APIs",
+      "containerId": ""
     }
   ],
   "requests": [
@@ -1069,6 +1074,215 @@
           "custom": "",
           "action": "equal",
           "value": "404"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-14",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Verify next ball after delivery (expect 200)",
+      "url": "{{baseUrl}}/api/predictions/me?limit=20&matchId={{matchId}}&predictionType=NEXT_BALL",
+      "method": "GET",
+      "sortNum": 18000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "_id": "kb-predictions-15",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-predictions",
+      "name": "Verify winner after completion (expect 200)",
+      "url": "{{baseUrl}}/api/predictions/me?limit=20&matchId={{matchId}}&predictionType=MATCH_WINNER",
+      "method": "GET",
+      "sortNum": 19000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "_id": "kb-leaderboard-1",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-leaderboard",
+      "name": "Get global leaderboard (expect 200)",
+      "url": "{{baseUrl}}/api/leaderboard",
+      "method": "GET",
+      "sortNum": 20000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "_id": "kb-leaderboard-2",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-leaderboard",
+      "name": "Get paginated leaderboard (expect 200)",
+      "url": "{{baseUrl}}/api/leaderboard?page=2&limit=2",
+      "method": "GET",
+      "sortNum": 21000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "_id": "kb-leaderboard-3",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-leaderboard",
+      "name": "Get match leaderboard (expect 200)",
+      "url": "{{baseUrl}}/api/leaderboard/matches/{{matchId}}",
+      "method": "GET",
+      "sortNum": 22000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "_id": "kb-leaderboard-4",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-leaderboard",
+      "name": "Get my global ranking (expect 200)",
+      "url": "{{baseUrl}}/api/leaderboard/me",
+      "method": "GET",
+      "sortNum": 23000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "_id": "kb-leaderboard-5",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-leaderboard",
+      "name": "Get my match ranking (expect 200)",
+      "url": "{{baseUrl}}/api/leaderboard/matches/{{matchId}}/me",
+      "method": "GET",
+      "sortNum": 24000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{userToken}}"
+        }
+      ],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ]
+    },
+    {
+      "_id": "kb-leaderboard-6",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-leaderboard",
+      "name": "Invalid match ID (expect 400)",
+      "url": "{{baseUrl}}/api/leaderboard/matches/invalid",
+      "method": "GET",
+      "sortNum": 25000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "400"
+        }
+      ]
+    },
+    {
+      "_id": "kb-leaderboard-7",
+      "colId": "krikbuzz-live-local",
+      "containerId": "krikbuzz-leaderboard",
+      "name": "Unauthorized personal ranking (expect 401)",
+      "url": "{{baseUrl}}/api/leaderboard/me",
+      "method": "GET",
+      "sortNum": 26000,
+      "created": "2026-12-25T00:00:00.000Z",
+      "modified": "2026-12-25T00:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "401"
         }
       ]
     }

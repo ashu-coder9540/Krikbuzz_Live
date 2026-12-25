@@ -1,4 +1,10 @@
 import 'dotenv/config'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { io } from 'socket.io-client'
+import { initializeSocketServer, closeSocketServer } from '../sockets/socket-server.js'
+import { SettlementWorker } from '../services/settlement-worker.js'
+import { PredictionEvaluator } from '../services/prediction-evaluation.service.js'
 import mongoose, { Types } from 'mongoose'
 import request from 'supertest'
 import { beforeAll, afterAll, beforeEach, it, expect, vi } from 'vitest'
@@ -113,7 +119,7 @@ it('admits exactly once per owner, rolls back duplicate increments and hides oth
   await post(undefined, other).expect(201)
   expect(await Prediction.countDocuments({ matchId })).toBe(2)
   expect((await get('me/summary')).body.data).toMatchObject({
-    pendingPredictions: 1, totalPredictions: 1, totalPoints: 0, accuracyPercent: null,
+    pendingPredictions: 1, totalPredictions: 1, totalPoints: 0, accuracyPercent: 0,
   })
 })
 
@@ -215,6 +221,209 @@ it('skips fast simulation targets', async () => {
   await engine.startMatch(matchId, 10)
   expect((await list()).body.data.items).toEqual([])
   expect(await Window.countDocuments({ matchId, predictionType: 'NEXT_BALL' })).toBe(0)
+})
+
+async function openBallPick(choice = 'DOT') {
+  await engine.startMatch(matchId)
+  const target = (await list()).body.data.items[0]
+  const response = await post({ opportunityId: target.id, selection: choice }).expect(201)
+  return { id: new Types.ObjectId(target.id), predictionId: response.body.data.prediction.id }
+}
+
+const deliver = (roll = 0) => new MatchSimulator(engine, { next: () => roll }).runOneDelivery(matchId)
+
+it('settles a deterministic full match, winner and final ball using committed results', async () => {
+  const winner = (await post({ opportunityId, selection: fixture.teamBId }).expect(201)).body.data.prediction
+  await post({ opportunityId, selection }, other).expect(201)
+  await engine.startMatch(matchId)
+  for (let i = 0; i < 10; i++) await deliver(0.95)
+  await engine.resumeAfterInningsBreak(matchId)
+  const ball = (await list()).body.data.items[0]
+  await post({ opportunityId: ball.id, selection: 'RUNS' }).expect(201)
+  expect((await deliver(0.4))?.matchCompleted).toBe(true)
+  await new SettlementWorker().reconcile(matchId)
+  expect((await get(winner.id)).body.data.prediction).toMatchObject({
+    status: 'CORRECT', actualOutcome: fixture.teamBId, pointsAwarded: 100, evaluatedAt: expect.any(String),
+  })
+  expect((await get('me/summary')).body.data).toMatchObject({ totalPoints: 110, accuracyPercent: 100 })
+  expect((await get('me?matchId=' + matchId, other)).body.data.items[0]).toMatchObject({
+    status: 'INCORRECT', pointsAwarded: 0,
+  })
+  expect(await PointsLedger.countDocuments({ matchId })).toBe(3)
+})
+
+it.each([[0.98, 'WIDE'], [0.995, 'NO_BALL']] as const)('grades illegal delivery %s once across racing workers', async (roll, choice) => {
+  const { id } = await openBallPick(choice)
+  await post({ opportunityId: id, selection: 'DOT' }, other).expect(201)
+  await deliver(roll)
+  const notify = vi.fn()
+  const one = new PredictionEvaluator(notify, 1)
+  await one.evaluate(id)
+  expect(await Window.findById(id)).toMatchObject({ workStatus: 'READY' })
+  await Promise.all([one.evaluate(id), new PredictionEvaluator(notify).evaluate(id)])
+  await one.evaluate(id)
+  expect(notify).toHaveBeenCalledTimes(2)
+  expect(await Window.findById(id)).toMatchObject({ workStatus: 'DONE' })
+  expect(await PointsLedger.distinct('points', { matchId })).toEqual([0, 10])
+  expect((await get('me/summary')).body.data.totalPoints).toBe(10)
+})
+
+it('rolls back a failed ledger insert and resumes after restart without a duplicate grant', async () => {
+  const { id } = await openBallPick()
+  await deliver()
+  const notify = vi.fn()
+  const fail = vi.spyOn(PointsLedger.prototype, 'save').mockRejectedValueOnce(new Error('injected ledger failure'))
+  try {
+    await expect(new PredictionEvaluator(notify).evaluate(id)).rejects.toThrow('injected ledger failure')
+  } finally {
+    fail.mockRestore()
+  }
+  expect(notify).not.toHaveBeenCalled()
+  expect(await Prediction.findOne({ matchId })).toMatchObject({ status: 'PENDING', pointsAwarded: 0 })
+  expect(await PointsLedger.countDocuments({ matchId })).toBe(0)
+  const restarted = new SettlementWorker()
+  // Scope the startup scan to this fixture in the shared test database.
+  const scan = restarted.reconcile.bind(restarted)
+  vi.spyOn(restarted, 'reconcile').mockImplementation(() => scan(matchId))
+  restarted.start()
+  restarted.start()
+  await restarted.stop()
+  expect(restarted.reconcile).toHaveBeenCalledTimes(1)
+  expect(await PointsLedger.countDocuments({ matchId, points: 10 })).toBe(1)
+})
+
+it('recovers a missed signal, preserves committed runs and voids unplayed targets after cancellation', async () => {
+  await post().expect(201)
+  await openBallPick('RUNS')
+  await deliver(0.4)
+  const next = (await list()).body.data.items[0]
+  await post({ opportunityId: next.id, selection: 'DOT' }).expect(201)
+  await engine.cancelMatch(matchId)
+  const worker = new SettlementWorker()
+  await worker.reconcile(matchId)
+  await worker.reconcile(matchId)
+  expect(await PointsLedger.countDocuments({ matchId, reason: 'VOID', points: 0 })).toBe(2)
+  expect((await get('me/summary')).body.data).toMatchObject({
+    totalPoints: 10, correctPredictions: 1, voidPredictions: 2, accuracyPercent: 100,
+  })
+})
+
+it.each(['tie', 'no_result'])('voids winner predictions for %s', async type => {
+  await post().expect(201)
+  await engine.startMatch(matchId)
+  await Match.updateOne({ _id: matchId }, { status: 'completed', 'result.type': type })
+  await new SettlementWorker().reconcile(matchId)
+  expect((await get('me/summary')).body.data).toMatchObject({ totalPoints: 0, voidPredictions: 1, accuracyPercent: 0 })
+})
+
+it('does not invent a grade when committed evidence is missing', async () => {
+  const { id } = await openBallPick()
+  await engine.prepareDelivery(matchId)
+  await Match.updateOne({ _id: matchId }, { lastEventSequence: 1 })
+  await expect(new PredictionEvaluator().evaluate(id)).rejects.toThrow()
+  expect(await Prediction.findOne({ matchId })).toMatchObject({ status: 'PENDING' })
+})
+
+it('preserves the frozen reward and records a single credit after a retryable database failure', async () => {
+  await engine.startMatch(matchId)
+  const id = new Types.ObjectId((await list()).body.data.items[0].id)
+  // Represent a window opened under an earlier scoring configuration.
+  await Window.collection.updateOne({ _id: id }, { $set: { rewardPoints: 17, scoringVersion: 2 } })
+  await post({ opportunityId: id, selection: 'DOT' }).expect(201)
+  await deliver()
+  const error = new mongoose.mongo.MongoServerError({ message: 'injected conflict', code: 112 })
+  error.addErrorLabel('TransientTransactionError')
+  const save = vi.spyOn(PointsLedger.prototype, 'save').mockRejectedValueOnce(error)
+  const notify = vi.fn()
+  try {
+    await new PredictionEvaluator(notify).evaluate(id)
+    expect(save).toHaveBeenCalledTimes(2)
+  } finally {
+    save.mockRestore()
+  }
+  expect(notify).toHaveBeenCalledTimes(1)
+  expect(await PointsLedger.findOne({ matchId })).toMatchObject({ scoringVersion: 2, points: 17 })
+  expect((await get('me/summary')).body.data.totalPoints).toBe(17)
+})
+
+it('reports an orphan ledger conflict and leaves the inconsistent pick pending for repair', async () => {
+  const { id, predictionId } = await openBallPick()
+  await post({ opportunityId: id, selection: 'DOT' }, other).expect(201)
+  await deliver()
+  await PointsLedger.create({ userId: users.at(-1), matchId, predictionId, opportunityId: id,
+    reason: 'CORRECT', points: 10, scoringVersion: 1 })
+  const notify = vi.fn()
+  const log = vi.spyOn(console, 'error')
+  try {
+    await new SettlementWorker(new PredictionEvaluator(notify)).reconcile(matchId)
+    expect(log).toHaveBeenCalledWith('Ledger conflict requires review', String(id))
+  } finally {
+    log.mockRestore()
+  }
+  expect(await Window.findById(id)).toMatchObject({ attempts: 1, nextAttemptAt: expect.any(Date), workStatus: 'READY' })
+  expect(await Prediction.findById(predictionId)).toMatchObject({ status: 'PENDING', pointsAwarded: 0 })
+  expect(await PointsLedger.countDocuments({ matchId })).toBe(2)
+  expect(notify).toHaveBeenCalledTimes(1)
+  expect(notify.mock.calls[0]?.[1].predictionId).not.toBe(predictionId)
+})
+
+it('keeps history authoritative when socket delivery fails', async () => {
+  const { id, predictionId } = await openBallPick()
+  await deliver()
+  const notify = vi.fn(() => { throw new Error('offline') })
+  const worker = new PredictionEvaluator(notify)
+  await worker.evaluate(id)
+  await worker.evaluate(id)
+  expect(notify).toHaveBeenCalledTimes(1)
+  expect((await get(predictionId)).body.data.prediction).toMatchObject({ actualOutcome: 'DOT', pointsAwarded: 10 })
+  expect(await PointsLedger.countDocuments({ matchId })).toBe(1)
+})
+
+it('publishes grades only to the verified owner after the transaction commits', async () => {
+  const { predictionId } = await openBallPick()
+  const server = createServer(app)
+  initializeSocketServer(server)
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('Missing socket port')
+  const viewers = [fan, other, ''].map(token => ({
+    socket: io('http://127.0.0.1:' + address.port, {
+      auth: token ? { token: token.slice(7) } : {}, autoConnect: false, transports: ['websocket'],
+    }), events: [] as string[],
+  }))
+  const worker = new SettlementWorker()
+  const scan = worker.reconcile.bind(worker)
+  vi.spyOn(worker, 'reconcile').mockImplementation(() => scan(matchId))
+  try {
+    for (const { socket, events } of viewers) {
+      socket.onAny(name => { if (name.startsWith('prediction:')) events.push(name) })
+      const ready = new Promise<void>(resolve => socket.once('connect', resolve))
+      socket.connect()
+      await ready
+      expect((await socket.timeout(2000).emitWithAck('match:join', { matchId })).success).toBe(true)
+    }
+    const owner = viewers[0]!.socket
+    const grade = new Promise<unknown>(resolve => owner.once('prediction:evaluated', resolve)).then(async payload => {
+      expect(await PointsLedger.exists({ predictionId })).toBeTruthy()
+      expect(payload).toMatchObject({ predictionId, actualOutcome: 'DOT', status: 'CORRECT', pointsAwarded: 10 })
+    })
+    const points = new Promise<unknown>(resolve => owner.once('prediction:points:updated', resolve))
+    worker.start()
+    await new MatchSimulator(engine, { next: () => 0 }, event => {
+      worker.signal(event)
+      worker.signal(event)
+    }).runOneDelivery(matchId)
+    await Promise.all([grade, points])
+    await worker.stop()
+    await Promise.all(viewers.map(({ socket }) => socket.timeout(2000).emitWithAck('connection:ping')))
+    expect(viewers.map(v => v.events)).toEqual([['prediction:evaluated', 'prediction:points:updated'], [], []])
+  } finally {
+    await worker.stop()
+    viewers.forEach(({ socket }) => socket.disconnect())
+    await closeSocketServer()
+    if (server.listening) server.close()
+  }
 })
 
 it('throttles invalid attempts per authenticated account', async () => {

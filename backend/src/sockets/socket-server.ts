@@ -1,4 +1,5 @@
 import type { Server as HttpServer } from 'node:http'
+import type { Evaluation, PointsUpdate } from './prediction-notifications.js'
 import { Server } from 'socket.io'
 import { z } from 'zod'
 import { env } from '../config/env.js'
@@ -63,6 +64,9 @@ export interface ClientToServerEvents {
 }
 
 export interface ServerToClientEvents {
+  'leaderboard:updated': (payload: { matchId: string }) => void
+  'prediction:evaluated': (payload: Evaluation) => void
+  'prediction:points:updated': (payload: PointsUpdate) => void
   'auth:expired': () => void
   'connection:ready': (payload: { serverTimestamp: string }) => void
   'match:score:update': (payload: MatchScoreUpdatePayload) => void
@@ -79,7 +83,7 @@ export interface ServerToClientEvents {
   }) => void
 }
 
-export interface InterServerEvents {}
+export type InterServerEvents = Record<never, never>
 
 export interface SocketData {
   user: SocketUser | null

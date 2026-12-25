@@ -8,6 +8,7 @@ import notFoundMiddleware from './middleware/notFound.middleware.js'
 import authRouter from './routes/auth.routes.js'
 import healthRouter from './routes/health.routes.js'
 import teamRouter from './routes/team.routes.js'
+import leaderboardRouter from './routes/leaderboard.routes.js'
 import predictionRouter from './routes/prediction.routes.js'
 import matchRouter from './routes/match.routes.js'
 
@@ -45,6 +46,7 @@ app.use('/api/auth', authRouter)
 app.use('/api/teams', teamRouter)
 app.use('/api/matches', matchRouter)
 app.use('/api/predictions', predictionRouter)
+app.use('/api', leaderboardRouter)
 app.use(notFoundMiddleware)
 app.use(errorMiddleware)
 

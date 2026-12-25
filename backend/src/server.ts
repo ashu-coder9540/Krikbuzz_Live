@@ -1,6 +1,8 @@
 import 'dotenv/config'
 import { createServer, type Server } from 'node:http'
 import mongoose from 'mongoose'
+import { settlementWorker } from './services/settlement-worker.js'
+import { PointsLedger } from './models/points-ledger.model.js'
 import { Prediction } from './models/prediction.model.js'
 import { PredictionOpportunity } from './models/prediction-opportunity.model.js'
 import app from './app.js'
@@ -30,6 +32,8 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
     console.error('Simulation scheduler failed to stop cleanly')
     shutdownFailed = true
   }
+
+  await settlementWorker.stop()
 
   try {
     await closeSocketServer()
@@ -88,7 +92,7 @@ async function startServer(): Promise<void> {
   await connectDB()
   // Admission depends on the unique indexes even on a fresh deployment.
   try {
-    await Promise.all([Prediction.init(), PredictionOpportunity.init()])
+    await Promise.all([Prediction.init(), PredictionOpportunity.init(), PointsLedger.init()])
   } catch {
     await mongoose.disconnect()
     throw new Error('Could not initialize prediction indexes')
@@ -101,6 +105,7 @@ async function startServer(): Promise<void> {
 
   httpServer = createServer(app)
   initializeSocketServer(httpServer)
+  settlementWorker.start()
 
   httpServer.listen(env.PORT, () => {
     console.info(`Krikbuzz Live API listening on port ${env.PORT}`)

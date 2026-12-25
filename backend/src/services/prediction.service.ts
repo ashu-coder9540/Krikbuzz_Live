@@ -6,6 +6,7 @@ import { PointsLedger } from '../models/points-ledger.model.js'
 import type { PredictionOpportunityData, PredictionData } from '../types/prediction.types.js'
 import { validSelection } from '../validators/prediction.validator.js'
 import type { HistoryQuery, Submission } from '../validators/prediction-request.validator.js'
+import { accuracyPercent } from '../utils/prediction-accuracy.js'
 import { AppError } from '../utils/AppError.js'
 
 type MatchContext = {
@@ -124,22 +125,23 @@ export async function history(userId: Types.ObjectId, { limit, cursor, ...filter
 }
 
 export async function summary(userId: Types.ObjectId) {
-  const [counts, ledger] = await Promise.all([
-    Prediction.aggregate<{ _id: string, count: number }>([
+  // Both totals must see the same snapshot while another request settles a pick.
+  const [counts, ledger] = await mongoose.connection.transaction(async session => {
+    const counts = await Prediction.aggregate<{ _id: string, count: number }>([
       { $match: { userId } }, { $group: { _id: '$status', count: { $sum: 1 } } },
-    ]).option({ maxTimeMS: 3000 }),
-    PointsLedger.aggregate<{ total: number }>([
+    ]).session(session).option({ maxTimeMS: 3000 })
+    const ledger = await PointsLedger.aggregate<{ total: number }>([
       { $match: { userId } }, { $group: { _id: null, total: { $sum: '$points' } } },
-    ]).option({ maxTimeMS: 3000 }),
-  ])
+    ]).session(session).option({ maxTimeMS: 3000 })
+    return [counts, ledger] as const
+  }, { readConcern: { level: 'snapshot' } })
   const count = (status: string) => counts.find(row => row._id === status)?.count ?? 0
   const correct = count('CORRECT')
   const incorrect = count('INCORRECT')
-  const evaluated = correct + incorrect
   return {
     totalPredictions: counts.reduce((sum, row) => sum + row.count, 0),
     pendingPredictions: count('PENDING'), correctPredictions: correct,
     incorrectPredictions: incorrect, voidPredictions: count('VOID'),
-    totalPoints: ledger[0]?.total ?? 0, accuracyPercent: evaluated ? 100 * correct / evaluated : null,
+    totalPoints: ledger[0]?.total ?? 0, accuracyPercent: accuracyPercent(correct, incorrect),
   }
 }

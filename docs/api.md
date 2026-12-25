@@ -565,13 +565,13 @@ admission can receive its HTTP response after closing. On timeout check history.
   unchanged with the same filters while hasMore is true. Each data.items entry has the
   prediction shape above.
 - `GET /api/predictions/me/summary` reads only the owner's predictions and ledger.
-  Accuracy is `100 * correct / (correct + incorrect)`, or null before grading.
+  Accuracy is `100 * correct / (correct + incorrect)`, rounded to two decimal places or 0 before grading.
   Example data for one pending pick
 
 ```json
 {
   "totalPredictions": 1, "pendingPredictions": 1, "correctPredictions": 0,
-  "incorrectPredictions": 0, "voidPredictions": 0, "totalPoints": 0, "accuracyPercent": null
+  "incorrectPredictions": 0, "voidPredictions": 0, "totalPoints": 0, "accuracyPercent": 0
 }
 ```
 
@@ -592,4 +592,61 @@ admission can receive its HTTP response after closing. On timeout check history.
 | 503 | Unsupported submission transaction or exhausted transaction retries |
 
 See [manual collection checks](thunder-client/README.md#prediction-apis) and
-[architecture](prediction-system-design.md). No grading or points writes run in this step.
+[architecture](prediction-system-design.md). The backend settles predictions asynchronously. After a result, read history again
+for status, actualOutcome, evaluatedAt and pointsAwarded. VOID has no actualOutcome.
+Total points come from the append-only ledger. A disconnected client can refetch
+history and summary without replaying the submission. No manual grading or award route exists.
+
+## Leaderboard APIs
+
+| GET route | Access | Result |
+| --- | --- | --- |
+| `/api/leaderboard` | Public | Global standings |
+| `/api/leaderboard/matches/:matchId` | Public | Standings for one match |
+| `/api/matches/:matchId/leaderboard` | Public | Same match standings |
+| `/api/leaderboard/me` | Bearer JWT | Personal global rank |
+| `/api/leaderboard/matches/:matchId/me` | Bearer JWT | Personal match rank |
+
+Public pages accept integer page (1-999999, default 1) and limit (1-50, default 20).
+Personal routes accept no query fields. Identity comes from the verified account.
+All routes are read-only and respect the API limiter.
+
+Example response for `GET /api/leaderboard?page=1&limit=1`
+
+```json
+{
+  "success": true,
+  "message": "Leaderboard retrieved",
+  "data": {
+    "totalParticipants": 4,
+    "pagination": { "page": 1, "limit": 1, "totalPages": 4, "hasMore": true },
+    "items": [{
+      "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+      "displayName": "Asha",
+      "rank": 1,
+      "totalPoints": 110,
+      "totalPredictions": 5,
+      "correctPredictions": 2,
+      "incorrectPredictions": 1,
+      "pendingPredictions": 1,
+      "voidPredictions": 1,
+      "accuracyPercent": 66.67
+    }]
+  }
+}
+```
+
+Personal routes return `data.totalParticipants` and `data.entry` with the same row
+fields. Without picks in scope, the entry has a null rank and zero counts, points
+and accuracy. An empty board returns 200 with zero participants, zero pages and
+an empty items array. Pages beyond the end return no items.
+
+Rank uses ledger points only. Ties share rank and skip the corresponding positions
+(1, 2, 2, 4). Display order then uses correct count descending, earliest achievement
+time and user ID. All match states retain their scoped activity. Pending and void
+picks count toward participation and totals but never accuracy. Pages can shift
+between reads. See [aggregation details](prediction-system-design.md#leaderboard-reads).
+
+Invalid IDs, unknown parameters and malformed pagination return 400. Personal
+routes require a valid JWT or return 401. Unknown matches return 404 and
+throttled requests return 429. No request can set a score, rank or participant ID.

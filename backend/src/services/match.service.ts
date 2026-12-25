@@ -1,3 +1,4 @@
+import { settlementWorker } from './settlement-worker.js'
 import { openWinner } from './opportunity.service.js'
 import mongoose, { Types } from 'mongoose'
 import { AppError } from '../utils/AppError.js'
@@ -247,6 +248,9 @@ export class MatchService {
     await simulationManager.stop(id)
     if (!cancelled) throw new AppError('Match could not be cancelled', 409)
     const match = await this.getMatch(id)
+    settlementWorker.signal({
+      type: 'match.status', matchId: id, status: 'cancelled', matchVersion: Number(match.__v ?? 0), result: null,
+    })
     matchBroadcaster.publishLifecycle(
       id,
       match.status,

@@ -38,7 +38,7 @@ Verify the original challenge requirements before coding.
 | 1 | Setup and Authentication | 15% | Completed |
 | 2 | Cricket Match Engine | 35% | Completed |
 | 3 | Real-Time Match Centre | 55% | Completed |
-| 4 | Predictions and Chat | 75% | Prediction models complete, services and UI pending |
+| 4 | Predictions and Chat | 75% | Prediction and leaderboard backends complete, UI and chat pending |
 | 5 | AI Integration and UI | 90% | Pending |
 | 6 | Testing and Deployment | 100% | Pending |
 
@@ -368,7 +368,7 @@ Estimated Time: 7-8 Hours
 - [x] Prioritize match winner and next-ball picks. Separate optional toss and over predictions.
 - [x] Specify admission deadlines, race handling, settlement retries, virtual points and leaderboard contracts.
 
-Section 15 tracks outstanding settlement and ranking decisions.
+Section 15 tracks optional prediction and scaling decisions.
 
 ## Step 2 - Prediction Database Models
 
@@ -389,23 +389,41 @@ Verification covered 77 model tests within 162 passing backend tests.
 
 Step 3 verification passed all 173 backend tests on an isolated replica set.
 Both collections passed 13 request scenarios each through programmatic replay.
-Step 4 settlement and points awards remain pending. Accepted picks stay PENDING.
+
+## Step 4 - Automatic Prediction Evaluation and Points Engine
+
+- [x] Resolve persisted delivery sequences and final match results.
+- [x] Atomically grade pending picks and append one ledger entry per terminal grade.
+- [x] Recover incomplete batches at startup and periodically.
+- [x] Notify verified owners after commit and verify REST history and summary.
+- [x] Document [settlement](prediction-system-design.md#10-event-evaluation-workflow) and [manual QA](thunder-client/README.md#prediction-apis).
 
 ## Session 1 - Prediction Backend
 
 - [x] Create Prediction model.
 - [x] Define verified prediction options.
 - [x] Configure versioned prediction reward defaults.
-- [ ] Apply scoring rules during settlement.
+- [x] Apply scoring rules during settlement.
 - [x] Implement prediction windows.
 - [x] Implement server-side lock deadlines.
 - [x] Implement prediction submission.
 - [x] Prevent duplicate predictions.
 - [x] Reject late predictions.
-- [ ] Implement prediction settlement.
-- [ ] Implement atomic points calculation.
-- [ ] Prevent double settlement.
+- [x] Implement prediction settlement.
+- [x] Implement atomic points calculation.
+- [x] Prevent double settlement.
 - [x] Implement prediction history API.
+
+## Step 5 - Leaderboard System
+
+- [x] Derive points and statistics in MongoDB for global and match standings.
+- [x] Rank before filtering or paging. Equal points share a competition rank.
+- [x] Return authenticated personal ranks and public pages with strict field projection.
+- [x] Coalesce committed settlement notifications and verify rollback isolation.
+- [x] Cover accuracy, pagination and ties in isolated tests and update both collections.
+
+See the [REST contracts](api.md#leaderboard-apis) and [socket contract](socket-api.md#leaderboard-updates).
+The leaderboard UI remains a separate task.
 
 ## Session 2 - Prediction UI and Leaderboard
 
@@ -414,10 +432,10 @@ Step 4 settlement and points awards remain pending. Accepted picks stay PENDING.
 - [ ] Display prediction options.
 - [ ] Display locked prediction state.
 - [ ] Display prediction result.
-- [ ] Implement leaderboard calculation.
-- [ ] Create leaderboard API.
+- [x] Implement leaderboard calculation.
+- [x] Create leaderboard API.
 - [ ] Create leaderboard UI.
-- [ ] Implement real-time leaderboard updates.
+- [x] Implement real-time leaderboard updates.
 
 ## Session 3 - Fan Chat
 
@@ -435,12 +453,12 @@ Step 4 settlement and points awards remain pending. Accepted picks stay PENDING.
 
 ## Testing
 
-- [ ] Test valid prediction submission.
-- [ ] Test duplicate prediction rejection.
-- [ ] Test late prediction rejection.
-- [ ] Test concurrent prediction requests.
-- [ ] Test repeated settlement.
-- [ ] Verify leaderboard accuracy.
+- [x] Test valid prediction submission.
+- [x] Test duplicate prediction rejection.
+- [x] Test late prediction rejection.
+- [x] Test concurrent prediction requests.
+- [x] Test repeated settlement.
+- [x] Verify leaderboard accuracy.
 - [ ] Test chat across multiple clients.
 - [ ] Test chat rate limiting.
 - [ ] Test match room isolation.

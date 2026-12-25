@@ -58,7 +58,7 @@ export function bindSocketSession(socket: Peer): void {
   socket.once('disconnect', () => clearTimeout(timer))
   checkExpiry()
   // Socket.IO's in-memory adapter drops all rooms on disconnect.
-  if (socket.connected) socket.join('user:' + user.id)
+  if (socket.connected) socket.join(['user:' + user.id, 'leaderboard:authenticated'])
 }
 
 type Access = 'public' | 'authenticated' | 'admin'

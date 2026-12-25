@@ -1,8 +1,8 @@
 # Cricket prediction system design
 
-**Day 4 Steps 1-3 | Architecture, models and submission APIs**
+**Day 4 Steps 1-5 | Predictions, settlement and leaderboards**
 
-Sections 5, 6, 8 and 11 cover the implemented MVP through submission. Evaluation, points awards, prediction socket notifications and standings remain future work. See [requirements](requirements.md) M3 and M4.
+The MVP supports MATCH_WINNER and NEXT_BALL. See [requirements](requirements.md) M3 and M4, [REST contracts](api.md#prediction-apis) and [private socket events](socket-api.md#private-prediction-events). Section 9 describes how the backend computes standings. Prediction and leaderboard UI remain future work.
 
 ## 1. Problem statement
 
@@ -64,7 +64,7 @@ flowchart TD
     Board -->|REST snapshots| Fan
 ```
 
-The current [simulator](../backend/src/simulator/match-simulator.ts) generates a ball before calling persistence. The [runtime](../backend/src/simulator/simulation-runtime.ts) forwards committed events to the broadcaster. Add a future pre-generation lock and fan out committed signals to settlement independently. Preserve the existing cricket publisher even when evaluation fails. Keep per-user settlement outside the delivery transaction.
+The [simulator](../backend/src/simulator/match-simulator.ts) locks the target before generating a delivery. The [runtime](../backend/src/simulator/simulation-runtime.ts) signals settlement and publishes cricket updates after the scoring transaction commits. Each fan's settlement runs independently of cricket persistence.
 
 ## 5. Prediction opportunity lifecycle
 
@@ -116,7 +116,7 @@ The models use the default Mongoose connection and named exports. Import each mo
 
 - Opportunities start `OPEN` at revision 1 with zero admissions and attempts. Closing must follow opening. The target determines the canonical key in section 5. Only next-ball windows carry a positive sequence. Ball and over types require innings 1 or 2. Only over types use a zero-based over from 0 to 19.
 - Winner and toss options are two distinct lowercase 24-hex team IDs stored as selection strings. Other types require the complete distinct option set in section 3. Optional types have schema support only. A sequence identifies the attempted delivery even for wides and no-balls.
-- The opportunity snapshots a nonnegative integer reward and positive scoring version. The default version is 1. The approved ledger policy requires a positive reward for correct picks, so the future window service must reject zero-reward configurations before offering a window.
+- The opportunity snapshots a nonnegative integer reward and positive scoring version. The default version is 1. The approved ledger policy requires a positive reward for correct picks, so the configuration rejects nonpositive rewards for active types at startup.
 - Locked and resolved windows require a lock time and reason. A directly voided window can skip locking. Terminal windows require a resolution time and `READY` or `DONE`. A void requires a reason. A resolved outcome must belong to the offered options.
 - Predictions default to `PENDING` with zero points. Submission must precede the copied deadline. A terminal grade requires an evaluation time at or after submission. Correct and incorrect outcomes must respectively match and differ from the selection. Pending and void picks have no actual outcome. Only correct picks receive positive integer points.
 - Ledger reasons are `CORRECT`, `INCORRECT` and `VOID`. Only `CORRECT` accepts a positive safe integer. Other reasons require zero. The ledger requires an explicit scoring version and has a creation timestamp only. Application code must insert entries once and never update, replace or delete them.
@@ -172,7 +172,7 @@ The [REST reference](api.md#prediction-apis) contains the implemented payloads, 
 | GET `/api/predictions/me/summary` | Owner | Counts, accuracy and ledger total |
 | GET `/api/predictions/:id` | Owner | Single prediction or 404 |
 
-An ambiguous POST can be checked through owner history. A second POST cannot replace an accepted pick. Future leaderboard routes remain proposals for global and match scopes.
+An ambiguous POST can be checked through owner history. A second POST cannot replace an accepted pick. See [leaderboard routes](api.md#leaderboard-apis) for global and match standings.
 
 ## 9. Points rules and leaderboard
 
@@ -187,23 +187,33 @@ An ambiguous POST can be checked through owner history. A second POST cannot rep
 
 Server configuration defines bounded, nonnegative integer values and a scoring version. Freeze the reward and option definitions when opening a window. Changing tomorrow's configuration must leave old picks unchanged. No negative scores, multipliers or client-defined rules.
 
-Calculate points as the sum of ledger deltas. Count correct and incorrect rows as graded predictions. Exclude void and pending picks from accuracy and ranking counts. Accuracy is `100 × correct / graded`, rounded for display, or null when graded is zero. Include participants with a graded pick even if they scored zero. Scope by `matchId` before grouping for a match board. Global standings span all matches.
+### Leaderboard reads
 
-Order by points descending, correct count descending, earliest time reaching that score, then stable user ID ascending. Use the latest positive award time for a positive score and first graded time for a zero score. Assign consecutive ranks. Resolve only display names for the requested page, substituting a neutral label for a missing account.
+[Leaderboard service](../backend/src/services/leaderboard.service.ts) uses one MongoDB snapshot aggregation per read. Match routes check existence first. Both branches filter by the same match ID before grouping. Global reads omit that filter. The Prediction branch counts picks in all four states by user. The PointsLedger branch sums immutable credits and derives tie times per user. `$unionWith` combines those summaries, and a second group gives one row per participant. This avoids multiplying credits by prediction count. A missing ledger sum contributes zero. A ledger-only orphan does not create a participant.
 
-For the hackathon, derive results from the ledger and coalesce recomputations after settlement batches. Serve short-lived, versioned top-100 snapshots with page size 20, maximum 50. Bind cursors to scope and snapshot, and restart from page one if the snapshot expires. Cap aggregation execution time and concurrent recomputations. A final limit alone cannot bound the work needed to group the ledger. For larger volumes, replace repeated full scans with a per-scope, per-user projection updated in the award transaction and rebuildable from the ledger. Keep personal history independently cursor-paginated by descending submission time and ID.
+All participants with at least one prediction appear, including pending-only and void-only users. Accuracy is `100 * correct / (correct + incorrect)` rounded to two decimal places or 0 without graded picks. The prediction summary uses the same helper. Cancellation retains committed points. No match status hides activity.
+
+MongoDB `$setWindowFields` assigns `$rank` by total points descending before pagination or personal filtering. Scores 500, 400, 400, 300 produce ranks 1, 2, 2, 4. Display ties sort by more correct picks, then earliest time reaching the current balance, then ascending user ID. Use the last positive award time for positive totals, the first graded entry for zero totals, and put accounts without a grade last within that tie. Display ordering never splits a shared rank.
+
+A facet counts participants and selects the requested page or owner. Only then does the lookup project display names. Missing accounts display as Former player. Each page defaults to 20 rows, capped at 50. Personal reads include the owner's full-scope rank regardless of page and return a null rank for no activity.
+
+**Performance limits.** MongoDB 5.0+ with snapshot reads is required. Existing match-leading indexes support scoped reads. Global reads still group and rank the full population, even for a single personal rank. A five-second aggregate timeout bounds database work. Pages are independent snapshots and may move between requests. No Redis, cached top-100 list or mutable balance is maintained. Consider a rebuildable projection only after measuring larger workloads.
 
 ## 10. Event evaluation workflow
 
-1. In future match transitions, persist the opportunity changes described in section 11. Publish window notifications only after commit.
-2. Use the existing [simulation event union](../backend/src/simulator/simulation-publisher.ts) as wake-up signals. Route `ball.committed` to the matching sequence, `innings.completed` to unfinished innings targets and `match.completed` to winner settlement. REST cancellation currently calls the broadcaster's `publishLifecycle` directly. Also signal reconciliation from that committed transition using `match.status` with `cancelled`. A future toss reveal needs its own committed transition.
-3. Load Match and corresponding BallEvent records from MongoDB. Verify target sequence, match, innings and `sequenceNumber <= Match.lastEventSequence`. For a finished match verify result type and participating winner. On a final delivery, grade the ball and any completed over before voiding impossible future targets.
-4. Conditionally finalize the opportunity once, storing normalized evidence and setting work to `READY`. Process pending predictions in bounded batches, for example 50 IDs at a time, with the per-pick transaction in section 11. Mark `DONE` only after no pending picks remain.
-5. After successful grade commits, notify owners and invalidate affected rankings. A missed notification never causes an extra award.
+1. The [worker](../backend/src/services/settlement-worker.ts) wakes on committed ball, match completion and REST cancellation signals. They carry a match ID for lookup. The [resolver](../backend/src/services/prediction-outcome.ts) reloads persisted facts and ignores any outcome supplied in a notification.
+2. Check the match cursor, innings and sequence against BallEvent. Classify with section 3 precedence. Validate the final winner against both participating teams. Tie and no result void winner picks. On cancellation, grade committed targets and void unplayed ones. Keep missing or inconsistent evidence pending for investigation.
+3. A version-checked save transitions a LOCKED window to RESOLVED or VOID and sets workStatus to READY. Store the delivery event ID or final match version for resolved targets. A concurrent worker losing this transition leaves the winner's durable work intact.
+4. The [evaluator](../backend/src/services/prediction-evaluation.service.ts) reads up to 25 pending picks per window, checking admission and the frozen reward. A conditional PENDING save and [ledger insert](../backend/src/services/points-ledger.service.ts) share a transaction per pick. Correct picks earn the frozen amount. Incorrect and void picks record zero. Set DONE only when no pending picks remain.
+5. Notify the owner after commit. History and the snapshot-consistent ledger summary are authoritative. If a socket misses the event, refetch over REST. Settlement never retries solely to deliver a notification.
 
-**Recovery.** Run a bounded sweep at startup and periodically, for example every five seconds. Use indexed pages and a rotating cursor to revisit overdue open windows, locked targets and ready jobs. Reconcile against persisted facts even if no callback arrived. A process crash after a grade commit leaves a terminal prediction and a ledger row. Restart skips it. Retry transient failures with capped exponential backoff and jitter. Record attempts and a sanitized reason. After repeated failures flag for review, retain work and support safe replay. Never award from a guessed result or silently discard a job.
+**Recovery.** Startup and five-second sweeps revisit up to 20 expired, 20 locked and 20 due READY windows per pass. A rotating cursor skips past outstanding long matches. Signals coalesce by match, with at most 64 IDs queued. Overflow requests a global sweep. A single drain prevents overlapping scans per process. Shutdown stops the timer and drains the active pass before disconnecting MongoDB.
 
-### Proposed typed Socket.IO payloads
+Each retry reloads the durable outcome and pending picks. MongoDB handles transient transaction conflicts. Failed READY work records attempts and nextAttemptAt with exponential backoff capped at five minutes plus jitter under one second. A failed pick leaves other picks in its batch eligible. A duplicate ledger key on a pending pick indicates inconsistent data. Inspect the logged opportunity ID, repair the source inconsistency and let recovery resume. Missing committed evidence stays LOCKED for rescanning. There is no external queue, durable socket replay or automated data repair.
+
+### Socket.IO contracts
+
+See [private prediction events](socket-api.md#private-prediction-events) for implemented payloads. Public opportunity events remain proposals.
 
 Type names below are contract sketches. `Id` is a canonical ObjectId string, `Instant` is a UTC ISO string and `Window` is the public opportunity shape in section 8.
 
@@ -217,9 +227,9 @@ type Scope = 'global' | 'match'
 | --- | --- | --- |
 | `prediction:opened` | `match:<matchId>` | `{ opportunity: Window, serverTime: Instant }` |
 | `prediction:locked` | Match room | `{ matchId: Id, opportunityId: Id, revision: number, closedAt: Instant, reason: CloseReason }` |
-| `prediction:resolved` | `user:<verifiedUserId>` | `{ predictionId: Id, opportunityId: Id, matchId: Id, status: Grade, points: number, resolvedAt: Instant }` |
-| `points:updated` | Owner's private room | `{ ledgerId: Id, matchId: Id, totalPoints: number, matchPoints: number, asOf: Instant }` |
-| `leaderboard:update` | Match room for match scope, public dashboard viewers for global scope | `{ scope: Scope, matchId?: Id, snapshotId: string, asOf: Instant }` |
+| `prediction:evaluated` | Owner only | Grade, selection, actual outcome or null, IDs, awarded points and timestamp |
+| `prediction:points:updated` | Owner only | Ledger and prediction IDs, match ID, points awarded and evaluation timestamp |
+| `leaderboard:updated` | Match viewers and authenticated connections | `{ matchId: string }` once per changed settlement batch |
 
 Use a coalesced global invalidation without personal payloads. Require a match ID for match scope. Discard stale opportunity revisions, deduplicate by prediction or ledger ID and refetch totals when ordering is uncertain. Never add socket deltas to a local balance. On reconnect, fetch windows, owner history and points as permitted, then refresh visible standings. Keep prediction revisions separate from the cricket delivery cursor.
 
@@ -294,7 +304,7 @@ Use the driver transaction retry rules for transient conflicts and unknown commi
 
 For the implemented [model tests](../backend/src/models/prediction.model.test.ts), follow the [isolated test setup](../README.md#isolated-test-setup) and run `npx --no-install vitest run src/models/prediction.model.test.ts` in `backend`. The suite calls `init()` on each model before exercising real unique indexes. It checks field order, immutable snapshots, zero-point entries and references, then removes only records with its generated match ID. Run `npm test` with the seeded replica set for compatibility checks. Never use production records.
 
-The following acceptance tests cover future services and UI.
+The following scenarios cover implemented services and future UI.
 
 | Layer | Required scenarios and assertions |
 | --- | --- |
@@ -304,7 +314,7 @@ The following acceptance tests cover future services and UI.
 | Concurrent writes | Race many requests by one user and distinct fans. Force both admission-first and lock-first schedules, including early start, pause and cancellation. Assert no accepted pick follows the draw and no duplicate counter increment survives. |
 | Settlement | Replay callbacks and run workers concurrently. Fail between grade and ledger insert, after cricket commit before publish and after award commit before notification. Restart and verify one grade and one ledger entry per settled pick. |
 | Deterministic T20 | Include a wide and no-ball with repeated notation, both innings, pause, restart and a winning chase. Compare all evidence and scores against stored events. Repeat with cancellation and partial overs. |
-| Leaderboards | Rebuild global and match results from ledger rows. Check tied scores, zero points, void exclusion, cursors, maximum limits and cache invalidation. |
+| Leaderboards | Rebuild global and match results from ledger rows. Check tied scores, zero points, accuracy exclusions, shared ranks across pages, personal scope, maximum limits and post-commit invalidation. |
 | Socket and UI | Verify public windows, owner-only results, guest isolation, session changes, missed notifications, reordered duplicates, stale countdowns and resync without double counting. |
 
 Release checks should include two invariants. Every terminal prediction has exactly one matching ledger row. For each user and scope, the sum of terminal prediction points equals the ledger total and the displayed score.
@@ -314,11 +324,11 @@ Release checks should include two invariants. Every terminal prediction has exac
 1. **Step 1 complete.** Document architecture, policy choices and contracts.
 2. **Step 2 complete.** Define shared types, reward defaults, model validation, indexes and isolated model tests.
 3. **Step 3 complete.** Transactional opportunity management, fan admission, owner history and read-only totals. Run `npx --no-install vitest run src/routes/prediction-api.test.ts` after the isolated database setup and cricket seed.
-4. Implement settlement, ledger writes, recovery sweep and reconciliation checks.
-5. Derive bounded standings and add notifications, fan UI and reconnect tests.
+4. **Step 4 complete.** Automatic evaluation, transactional virtual points, bounded recovery and private notifications. Run `npm test` after the isolated replica-set setup. Resolver cases live in `src/services/prediction-outcome.test.ts`. API integration tests exercise retries, partial work, concurrent workers, cancellation and private Socket.IO delivery.
+5. **Step 5 complete.** Global and match standings, JWT-scoped personal ranks and coalesced settlement notifications. Run `npx --no-install vitest run src/routes/leaderboard-api.test.ts` in backend against the isolated test replica set.
 6. Consider optional types after MVP acceptance.
 
 ### Open decisions for later steps
 
-- Confirm wicket precedence, tie and partial-over void rules, preservation of committed awards after cancellation and leaderboard tie-breaks.
-- Confirm whether global standings need deeper history than the proposed top 100 and whether a separate pre-toss reveal is in scope.
+- Confirm optional partial-over rules and whether a separate pre-toss reveal is in scope.
+- Measure aggregation latency before introducing persistent ranking projections.

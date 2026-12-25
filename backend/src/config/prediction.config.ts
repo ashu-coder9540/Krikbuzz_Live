@@ -10,3 +10,9 @@ export const predictionRewards = Object.freeze({
   NEXT_OVER_RUNS: 25,
   WICKET_IN_OVER: 30,
 } satisfies Record<PredictionType, number>)
+
+for (const reward of [predictionRewards.MATCH_WINNER, predictionRewards.NEXT_BALL]) {
+  if (!Number.isSafeInteger(reward) || reward <= 0) {
+    throw new Error('Active prediction rewards must be positive integers')
+  }
+}

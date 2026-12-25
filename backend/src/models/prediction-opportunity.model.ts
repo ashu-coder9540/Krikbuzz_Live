@@ -29,7 +29,8 @@ const schema = new Schema<PredictionOpportunityData>({
       return predictionRewards[this.predictionType]
     },
   },
-  scoringVersion: { ...positive, required: true, default: scoringVersion, immutable: true },
+  // Defer the immutable default until after hydration, like rewardPoints.
+  scoringVersion: { ...positive, required: true, default: () => scoringVersion, immutable: true },
   admissionCount: { ...count, required: true, default: 0 },
   revision: { ...positive, required: true, default: 1 },
   lockedAt: Date,
