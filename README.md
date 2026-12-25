@@ -55,8 +55,9 @@ Guests can watch live matches. Signed-in viewers use the same access
 token for REST and Socket.IO. See [the roadmap](docs/roadmap.md) for
 remaining work. Day 4 Step 1 documents the
 [prediction system architecture](docs/prediction-system-design.md).
-The proposed MVP covers match winner and next-ball picks, virtual points
-and standings. Prediction features, chat and AI remain unimplemented.
+Day 4 Step 2 adds the [prediction database models](docs/prediction-system-design.md#6-implemented-database-schemas)
+and versioned virtual rewards. The MVP prioritizes match winner and
+next-ball picks. Submission, evaluation, standings, chat and AI remain pending.
 
 ## ✨ Planned Features
 
@@ -253,7 +254,9 @@ krikbuzz-live/
 | Players | Player profiles and roles |
 | Matches | Match state and results |
 | BallEvents | Ball-by-ball match events |
-| Predictions | User predictions and points |
+| PredictionOpportunity | Match windows, allowed selections and frozen rewards |
+| Prediction | One selection per user and opportunity, with the final grade |
+| PointsLedger | One entry per settled prediction, including zero-point outcomes |
 | Messages | Match-specific chat messages |
 | AISummaries | AI-generated match summaries |
 
@@ -730,7 +733,7 @@ tokens. See [Socket.IO testing](docs/socket-api.md#testing) for live checks.
 | Day 1 | Project Setup and Authentication | Completed |
 | Day 2 | Cricket Match Engine and REST APIs | Completed |
 | Day 3 | Real-Time Match Centre | Completed |
-| Day 4 | Predictions, Leaderboard and Chat | Architecture complete, implementation pending |
+| Day 4 | Predictions, Leaderboard and Chat | Prediction models complete, services and UI pending |
 | Day 5 | AI Integration and UI Improvements | Pending |
 | Day 6 | Testing, Deployment and Submission | Pending |
 

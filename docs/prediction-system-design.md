@@ -1,8 +1,8 @@
 # Cricket prediction system design
 
-**Day 4 Step 1 · Architecture proposal · 25 December 2026**
+**Day 4 Steps 1–2 · Architecture and database models · 25 December 2026**
 
-This document describes future behavior. The current application has no prediction collections, routes, handlers or leaderboard. The [requirements](requirements.md) sections M3 and M4 govern acceptance. They describe categories, points, paths and event names as proposals subject to the original challenge. No separate challenge specification was found in the repository. Confirm the open decisions in section 15 before implementing them.
+Section 6 describes implemented Mongoose models. The services, routes, socket handlers, opportunity scheduling, settlement and leaderboard remain proposals. The [requirements](requirements.md) sections M3 and M4 govern acceptance. No separate challenge specification was found in the repository. Confirm the policy decisions in section 15 before enabling submissions.
 
 ## 1. Problem statement
 
@@ -100,15 +100,27 @@ An opportunity is effectively locked as soon as its deadline passes, even if the
 
 A prediction stores `PENDING`, `CORRECT`, `INCORRECT` or `VOID`. Display `LOCKED` for pending entries when admission stops and “settling” while their opportunity has a result but grading is pending. A terminal grade is immutable. There is no independent lock flag per fan.
 
-## 6. Database schema proposals
+## 6. Implemented database schemas
 
 All references use MongoDB ObjectIds. Dates use BSON Date. Validate positive sequence numbers, nonnegative integer points and type-specific targets and choices. Keep references and bounded scalar snapshots rather than growing arrays on Match or User.
 
-| Collection | Proposed fields |
+The models use the default Mongoose connection and named exports. Import each model before initializing its indexes. See [shared types](../backend/src/types/prediction.types.ts), [selection validation](../backend/src/validators/prediction.validator.ts) and [reward defaults](../backend/src/config/prediction.config.ts). Fields marked with `?` are optional or conditional.
+
+| Model | Stored fields |
 | --- | --- |
-| `PredictionOpportunity` | `_id, matchId, type, opportunityKey, targetSequence?, inningsNumber?, overNumber?, options[], opensAt, closesAt, status, lockedAt?, lockReason?, scoringVersion, rewardPoints, admissionCount, revision, winningOption?, outcomeEventId?, firstSequence?, lastSequence?, outcomeMatchVersion?, voidReason?, resolvedAt?, workStatus, nextAttemptAt?, attempts` |
-| `Prediction` | `_id, userId, matchId, opportunityId, type, targetSequence?, selectedOption, submittedAt, lockDeadline, status, points, resolvedAt?`. Copy the original deadline and target from the opportunity for history. Points are zero until settlement. |
-| `PointsLedger` | `_id, predictionId, userId, matchId, opportunityId, grade, delta, scoringVersion, awardedAt`. Append exactly one entry per terminal prediction, including a zero entry for incorrect or void outcomes. |
+| [PredictionOpportunity](../backend/src/models/prediction-opportunity.model.ts) | `_id, matchId, predictionType, opportunityKey, targetSequence?, inningsNumber?, overNumber?, allowedSelections[], opensAt, closesAt, status, lockedAt?, lockReason?, scoringVersion, rewardPoints, admissionCount, revision, actualOutcome?, outcomeEventId?, firstSequence?, lastSequence?, outcomeMatchVersion?, voidReason?, resolvedAt?, workStatus?, nextAttemptAt?, attempts, createdAt, updatedAt` |
+| [Prediction](../backend/src/models/prediction.model.ts) | `_id, userId, matchId, opportunityId, predictionType, targetSequence?, selection, submittedAt, lockDeadline, status, actualOutcome?, pointsAwarded, evaluatedAt?, createdAt, updatedAt` |
+| [PointsLedger](../backend/src/models/points-ledger.model.ts) | `_id, predictionId, userId, matchId, opportunityId, reason, points, scoringVersion, createdAt`. One immutable entry per terminal prediction, including a zero entry for incorrect or void outcomes. |
+
+### Document validation
+
+- Opportunities start `OPEN` at revision 1 with zero admissions and attempts. Closing must follow opening. The target determines the canonical key in section 5. Only next-ball windows carry a positive sequence. Ball and over types require innings 1 or 2. Only over types use a zero-based over from 0 to 19.
+- Winner and toss options are two distinct lowercase 24-hex team IDs stored as selection strings. Other types require the complete distinct option set in section 3. Optional types have schema support only. A sequence identifies the attempted delivery even for wides and no-balls.
+- The opportunity snapshots a nonnegative integer reward and positive scoring version. The default version is 1. The approved ledger policy requires a positive reward for correct picks, so the future window service must reject zero-reward configurations before offering a window.
+- Locked and resolved windows require a lock time and reason. A directly voided window can skip locking. Terminal windows require a resolution time and `READY` or `DONE`. A void requires a reason. A resolved outcome must belong to the offered options.
+- Predictions default to `PENDING` with zero points. Submission must precede the copied deadline. A terminal grade requires an evaluation time at or after submission. Correct and incorrect outcomes must respectively match and differ from the selection. Pending and void picks have no actual outcome. Only correct picks receive positive integer points.
+- Ledger reasons are `CORRECT`, `INCORRECT` and `VOID`. Only `CORRECT` accepts a positive safe integer. Other reasons require zero. The ledger requires an explicit scoring version and has a creation timestamp only. Application code must insert entries once and never update, replace or delete them.
+- Schemas reject unknown fields and omit version keys from JSON. Opportunity and prediction saves use optimistic concurrency. Map documents to explicit public or owner response fields before returning them. Section 8 proposes wire names such as `type`, `selectedOption`, `winningOption`, `points` and `resolvedAt`.
 
 For a ball, retain `BallEvent.eventId` as evidence and verify the match and sequence. For match and toss results retain the Match version plus the normalized outcome. For completed overs retain the inclusive sequence range and final event ID. A locked window awaiting a future event has no settlement job yet. Terminal opportunities have `workStatus = READY` until all pending entries are processed, then `DONE`. Keep retries independent of the cricket status.
 
@@ -116,13 +128,21 @@ For a ball, retain `BallEvent.eventId` as evidence and verify the match and sequ
 | --- | --- | --- |
 | Opportunity | Unique `(matchId, opportunityKey)` | One window even across retries and restarts |
 | Opportunity | `(matchId, status, closesAt)`, `(status, closesAt, _id)`, `(workStatus, nextAttemptAt, _id)` | Read open windows, reconcile overdue targets and retry grades |
+| Opportunity | `(matchId, targetSequence)` partial on `predictionType = NEXT_BALL` | Delivery lookup with the type predicate |
 | Prediction | Unique `(userId, opportunityId)` | Exactly one selection per fan per opportunity |
 | Prediction | `(opportunityId, status, _id)` | Bounded, resumable settlement batches |
 | Prediction | `(userId, submittedAt desc, _id desc)` and `(userId, matchId, submittedAt desc, _id desc)` | Personal history with stable cursors |
+| Prediction | `(matchId, submittedAt desc, _id desc)` | Match-wide history |
 | Ledger | Unique `(predictionId)` | Final defense against duplicate awards |
-| Ledger | `(userId, matchId, awardedAt)`, `(matchId, userId, awardedAt)` | Points history and scoped aggregation |
+| Ledger | `(userId, createdAt desc, _id desc)`, `(userId, matchId, createdAt)`, `(matchId, userId, createdAt)` | User history and user-first or match-first aggregation. Global totals still require grouping. |
 
 The requirements database proposal suggests uniqueness on user, match and target sequence. The two unique constraints above enforce that rule for `ball:N` and also distinguish non-ball predictions and independent over questions. Avoid a nullable sequence-only key that collides for toss and winner. Build unique indexes before enabling writes. Preserve history and ledger entries without a TTL.
+
+### Step 3 service responsibilities
+
+ObjectId references do not prove existence. Verify the authenticated account, the match teams, opportunity ownership, type, target, option membership, match status and committed evidence. Derive keys, identity, timestamps, reward snapshots and grades on the server. Use a strict request allowlist. Never bind client input directly to a model.
+
+Enforce transitions, the live deadline and atomic admission using section 11. A valid document alone cannot prevent a late write or reopening a window. Query updates, replacements and raw driver writes can bypass document hooks or immutability. Restrict write paths accordingly. Copy reward and version from the stored opportunity, verify the grade matches its outcome and insert the ledger row with the terminal prediction update in one transaction. Handle duplicate key code 11000 at the service boundary. Uniqueness depends on installed database indexes.
 
 ## 7. Entity relationships
 
@@ -372,7 +392,9 @@ Use the driver transaction retry rules for transient conflicts and unknown commi
 
 ## 14. Testing strategy
 
-These are future acceptance tests. Use the existing isolated replica set, seeded simulator, Supertest, Socket.IO clients and Vitest. Never point a test at a production database.
+For the implemented [model tests](../backend/src/models/prediction.model.test.ts), follow the [isolated test setup](../README.md#isolated-test-setup) and run `npx --no-install vitest run src/models/prediction.model.test.ts` in `backend`. The suite calls `init()` on each model before exercising real unique indexes. It checks field order, immutable snapshots, zero-point entries and references, then removes only records with its generated match ID. Run `npm test` with the seeded replica set for compatibility checks. Never use production records.
+
+The following acceptance tests cover future services and UI.
 
 | Layer | Required scenarios and assertions |
 | --- | --- |
@@ -389,8 +411,8 @@ Release checks should include two invariants. Every terminal prediction has exac
 
 ## 15. Implementation roadmap
 
-1. **Step 1, this milestone.** Review architecture, policy choices and contracts. No production implementation.
-2. Confirm challenge rules. Define typed configuration, outcome classification, schemas, indexes and transaction fixtures.
+1. **Step 1 complete.** Document architecture, policy choices and contracts.
+2. **Step 2 complete.** Define shared types, reward defaults, model validation, indexes and isolated model tests.
 3. Add opportunity transitions and the pre-generation lock. Prove early-close and concurrency behavior before accepting submissions.
 4. Add authenticated submission and owner history. Test duplicate requests, authorization and deadline boundaries.
 5. Implement settlement, ledger, recovery sweep and reconciliation checks. Validate deterministic match replay.

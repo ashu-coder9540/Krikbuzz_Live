@@ -38,7 +38,7 @@ Verify the original challenge requirements before coding.
 | 1 | Setup and Authentication | 15% | Completed |
 | 2 | Cricket Match Engine | 35% | Completed |
 | 3 | Real-Time Match Centre | 55% | Completed |
-| 4 | Predictions and Chat | 75% | Architecture complete, implementation pending |
+| 4 | Predictions and Chat | 75% | Prediction models complete, services and UI pending |
 | 5 | AI Integration and UI | 90% | Pending |
 | 6 | Testing and Deployment | 100% | Pending |
 
@@ -368,14 +368,25 @@ Estimated Time: 7-8 Hours
 - [x] Prioritize match winner and next-ball picks. Separate optional toss and over predictions.
 - [x] Specify admission deadlines, race handling, settlement retries, virtual points and leaderboard contracts.
 
-This is a documentation milestone. Confirm the open challenge rules in
-section 15 before implementation. All backend, UI and chat tasks below remain pending.
+Confirm the open challenge rules in section 15 before enabling submissions.
+
+## Step 2 - Prediction Database Models
+
+- [x] Add shared selection and status types and versioned reward defaults.
+- [x] Implement PredictionOpportunity, Prediction and PointsLedger with strict validation.
+- [x] Verify indexes, duplicate rejection, immutable rewards and ledger references on an isolated replica set.
+- [x] Document [stored fields and service responsibilities](prediction-system-design.md#6-implemented-database-schemas).
+
+Verification covered 77 model tests within 162 passing backend tests.
+Step 3 still needs to verify related records, enforce deadlines, handle
+duplicate keys and coordinate transactional writes. No prediction endpoints are active.
 
 ## Session 1 - Prediction Backend
 
-- [ ] Create Prediction model.
+- [x] Create Prediction model.
 - [ ] Define verified prediction options.
-- [ ] Configure prediction scoring rules.
+- [x] Configure versioned prediction reward defaults.
+- [ ] Apply scoring rules during settlement.
 - [ ] Implement prediction windows.
 - [ ] Implement server-side lock deadlines.
 - [ ] Implement prediction submission.

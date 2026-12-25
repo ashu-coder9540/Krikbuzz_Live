@@ -1,0 +1,10 @@
+import type { PredictionType } from '../types/prediction.types.js'
+
+export const scoringVersion = 1
+export const predictionRewards = Object.freeze({
+  MATCH_WINNER: 100,
+  NEXT_BALL: 10,
+  TOSS_WINNER: 20,
+  NEXT_OVER_RUNS: 25,
+  WICKET_IN_OVER: 30,
+} satisfies Record<PredictionType, number>)
