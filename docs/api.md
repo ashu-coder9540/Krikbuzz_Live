@@ -2,7 +2,23 @@
 
 Base URL: `http://localhost:5000`
 
-All successful responses use:
+## Public ball replay
+
+`GET /api/matches/:id/balls?since=105` accepts `demo` or a physical Match
+ObjectId. The optional cursor defaults to 0. Supply a nonnegative decimal
+safe integer. Successful responses have the single top-level key `balls`.
+For example, when the latest committed sequence is 105, this returns
+`{"balls":[]}`. Otherwise read all subsequent [ball frames](socket-api.md#native-websocket)
+in increasing order through the cursor captured at request time.
+
+Reads use indexed 128-row batches without a page cutoff. Validate the complete
+JSON document before consuming it. A malformed cursor or ID returns 400,
+a missing match returns 404 and a gap detected before streaming returns 503.
+A later failure interrupts the stream. Retry from the last applied sequence.
+
+## Standard responses
+
+The other match-management and prediction endpoints use:
 
 ```json
 {

@@ -3,6 +3,12 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import mongoose, { Types } from 'mongoose'
+import { WebSocket, type ClientOptions } from 'ws'
+import { NativeStream } from '../sockets/native-stream.js'
+import * as stream from '../services/ball-stream.js'
+import { ensureDemo } from '../services/demo-match.service.js'
+import { MatchPersistenceService } from '../services/match-persistence.service.js'
+import { MatchSimulator } from './match-simulator.js'
 import { io } from 'socket.io-client'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
@@ -26,6 +32,7 @@ import { DemoScheduler } from './demo-scheduler.js'
 import { simulationManager } from './simulation-runtime.js'
 
 const database = 'demo_test_' + new Types.ObjectId()
+const native = new NativeStream()
 const server = createServer(app)
 const scheduler = () => new DemoScheduler(2500, { next: () => 0 }, vi.fn(), vi.fn())
 
@@ -42,6 +49,7 @@ beforeAll(async () => {
   }
   await Promise.all([Match.init(), BallEvent.init(), Team.init(), Player.init(), PredictionOpportunity.init(), Prediction.init(), PointsLedger.init()])
   initializeSocketServer(server)
+  native.attach(server, 300)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
 })
@@ -54,6 +62,7 @@ beforeEach(async () => {
 })
 
 afterAll(async () => {
+  await native.close()
   await closeSocketServer()
   if (server.listening) server.close()
   if (mongoose.connection.name === database) await mongoose.connection.dropDatabase()
@@ -105,6 +114,7 @@ it('streams committed legal and illegal deliveries through rollover, stop and re
   // Wide, no-ball, ten wickets, then a winning six.
   const rolls = [0.98, 0.995, ...Array(10).fill(0.95), 0.9]
   const loop = new DemoScheduler(65, { next: () => rolls[committed.length] ?? 0 }, event => {
+    native.publish(event)
     matchBroadcaster.publish(event)
     if (event.type === 'ball.committed') {
       committed.push(event.result.streamSequence!)
@@ -143,6 +153,15 @@ it('streams committed legal and illegal deliveries through rollover, stop and re
     const old = (await request(app).get('/api/matches/' + one!.id).expect(200)).body.data.match
     expect(old.status).toBe('completed')
     expect(old.publicId).toBeUndefined()
+    const tail = nativeClient('matchId=demo&since=12')
+    const archived = nativeClient('matchId=' + one!.id + '&since=12')
+    await vi.waitFor(() => {
+      expect(tail.frames.map(f => f.seq)).toEqual([13, 14])
+      expect(archived.frames.map(f => f.seq)).toEqual([13])
+    })
+    expect(tail.frames[1]).toMatchObject({ matchId: 'demo', cycleId: two!.id })
+    const rest = await request(app).get('/api/matches/demo/balls?since=12').expect(200)
+    expect(rest.body.balls).toEqual(tail.frames)
     const snapshot = await BallEvent.findOne({ streamSequence: 1 }).lean().orFail()
     await expect(BallEvent.create({ ...snapshot, _id: new Types.ObjectId(),
       matchId: two!._id, eventId: 'duplicate-stream', sequenceNumber: 2 }))
@@ -150,6 +169,7 @@ it('streams committed legal and illegal deliveries through rollover, stop and re
     await delay(150)
     expect(await BallEvent.countDocuments()).toBe(14)
     const restarted = new DemoScheduler(80, { next: () => 0 }, event => {
+      native.publish(event)
       if (event.type === 'ball.committed') void restarted.stop()
     }, vi.fn())
     try {
@@ -160,6 +180,10 @@ it('streams committed legal and illegal deliveries through rollover, stop and re
     } finally {
       await restarted.stop()
     }
+    await vi.waitFor(() => expect(tail.frames.map(f => f.seq)).toEqual([13, 14, 15]))
+    expect(archived.frames).toHaveLength(1)
+    tail.ws.close()
+    archived.ws.close()
   } finally {
     socket.disconnect()
     await loop.stop()
@@ -217,6 +241,101 @@ it('keeps the default delivery cadence with one timer and no overlapping ticks',
     await worker.stop()
   }
 }, 30000)
+
+function nativeClient(query = 'matchId=demo&since=0', options: ClientOptions = {}) {
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('No test server')
+  const ws = new WebSocket('ws://127.0.0.1:' + address.port + '/ws?' + query, options)
+  const frames: Array<{ seq: number; type: string }> = []
+  ws.on('message', data => frames.push(JSON.parse(data.toString())))
+  return { ws, frames }
+}
+
+it('replays through a fixed cursor, buffers racing commits, deduplicates and resumes live', async () => {
+  const persistence = new MatchPersistenceService()
+  const { matchId } = await ensureDemo(persistence, 2500)
+  const sim = new MatchSimulator(persistence, { next: () => 0.4 }, event => {
+    native.publish(event)
+    native.publish(event)
+  }, undefined, 2500)
+  const tick = () => sim.runOneDelivery(matchId)
+  await tick()
+  await tick()
+  const read = stream.highWater
+  let release!: () => void
+  let captured!: () => void
+  const ready = new Promise<void>(resolve => { captured = resolve })
+  const held = new Promise<void>(resolve => { release = resolve })
+  const watermark = vi.spyOn(stream, 'highWater').mockImplementationOnce(async id => {
+    const end = await read(id)
+    captured()
+    await held
+    return end
+  })
+  const client = nativeClient('matchId=demo&since=1')
+  try {
+    await once(client.ws, 'open')
+    await ready
+    await tick()
+    expect(client.frames).toHaveLength(0)
+    release()
+    await vi.waitFor(() => expect(client.frames).toHaveLength(2))
+    await tick()
+    await vi.waitFor(() => expect(client.frames).toHaveLength(3))
+    const response = await request(app).get('/api/matches/demo/balls?since=1').expect(200)
+    expect(response.body).toEqual({ balls: client.frames })
+    expect(client.frames.map(b => b.seq)).toEqual([2, 3, 4])
+    expect(client.frames[0]).toMatchObject({ type: 'ball', matchId: 'demo', cycleId: matchId,
+      score: { runs: 2, wickets: 0 } })
+    const failure = vi.spyOn(BallEvent, 'create').mockRejectedValueOnce(new Error('failed insert'))
+    try { await expect(tick()).rejects.toThrow('failed insert') } finally { failure.mockRestore() }
+    expect(await read('demo')).toBe(4)
+    expect(client.frames).toHaveLength(3)
+  } finally {
+    release()
+    watermark.mockRestore()
+    client.ws.terminate()
+  }
+  await vi.waitFor(() => expect(native.size).toBe(0))
+})
+
+it('rejects malformed cursors, denied origins, unknown streams and writes', async () => {
+  await ensureDemo(new MatchPersistenceService(), 2500)
+  for (const since of ['-1', '1.5', '1e2', '', '9007199254740992', '0&since=1']) {
+    await request(app).get('/api/matches/demo/balls?since=' + since).expect(400)
+    await expect(once(nativeClient('matchId=demo&since=' + since).ws, 'open')).rejects.toThrow('400')
+  }
+  await expect(once(nativeClient('matchId=no').ws, 'open')).rejects.toThrow('400')
+  await expect(once(nativeClient(undefined, { origin: 'https://foreign.invalid' }).ws, 'open')).rejects.toThrow('403')
+  const unknown = new Types.ObjectId()
+  await request(app).get('/api/matches/' + unknown + '/balls?since=0').expect(404)
+  expect((await once(nativeClient('matchId=' + unknown).ws, 'close'))[0]).toBe(1008)
+  const { ws } = nativeClient()
+  await once(ws, 'open')
+  ws.send('score')
+  expect((await once(ws, 'close'))[0]).toBe(1008)
+  expect(await stream.highWater('demo')).toBe(0)
+})
+
+it('detects dead peers, bounds queued bytes and rejects gaps without skipping', async () => {
+  const persistence = new MatchPersistenceService()
+  const { matchId } = await ensureDemo(persistence, 2500)
+  const sim = new MatchSimulator(persistence, { next: () => 0 }, event => native.publish(event), undefined, 2500)
+  const dead = nativeClient(undefined, { autoPong: false })
+  expect((await once(dead.ws, 'close'))[0]).toBe(1006)
+  const slow = nativeClient()
+  await once(slow.ws, 'open')
+  const peer = [...native['wss'].clients][0]!
+  Object.defineProperty(peer, 'bufferedAmount', { value: 1024 * 1024 })
+  const closed = once(slow.ws, 'close')
+  await sim.runOneDelivery(matchId)
+  expect((await closed)[0]).toBe(1013)
+  await sim.runOneDelivery(matchId)
+  // Fault injection is confined to the generated test database.
+  await BallEvent.deleteOne({ matchId, sequenceNumber: 1 })
+  await request(app).get('/api/matches/demo/balls?since=0').expect(503)
+  expect((await once(nativeClient().ws, 'close'))[0]).toBe(1013)
+})
 
 it('refuses a stray sequence 5 without rewriting the score or deleting evidence', async () => {
   const setup = new DemoScheduler(60, { next: () => 0 }, event => {

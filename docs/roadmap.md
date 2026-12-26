@@ -372,7 +372,15 @@ feat: implement real-time cricket match centre
 - [x] Show demo results and cycle-specific standings. Keep bonus rewards separate.
 - [x] Verify REST requests, socket updates and demo cadence. See [M4 checks](prediction-system-design.md#competition-over-buckets).
 
-Native WebSocket replay, 50-client latency verification, moderated chat and AI features remain separate work.
+## Revised Step 4 - Native WebSocket and ordered replay
+
+- [x] Serve public /ws on the REST and Socket.IO port with committed ball frames.
+- [x] Replay indexed history through a fixed cursor and drain queued commits in order.
+- [x] Verify HTTP and WebSocket parity over 135 deliveries, including a batch boundary.
+- [x] Run [local 50-client test](socket-api.md#native-websocket) with ten reconnects.
+- [ ] Verify latency through the deployed proxy and production network.
+
+Moderated chat and AI features remain separate work.
 
 # Day 4 - Predictions and Leaderboards
 

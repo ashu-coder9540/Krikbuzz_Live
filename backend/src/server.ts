@@ -5,6 +5,7 @@ import { settlementWorker } from './services/settlement-worker.js'
 import { PointsLedger } from './models/points-ledger.model.js'
 import { Prediction } from './models/prediction.model.js'
 import { PredictionOpportunity } from './models/prediction-opportunity.model.js'
+import { nativeStream } from './sockets/native-stream.js'
 import app from './app.js'
 import { connectDB } from './config/db.js'
 import { env } from './config/env.js'
@@ -40,6 +41,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   await settlementWorker.stop()
 
   try {
+    await nativeStream.close()
     await closeSocketServer()
   } catch {
     console.error('Socket.IO server failed to close cleanly')
@@ -117,6 +119,7 @@ async function startServer(): Promise<void> {
   if (shutdownStarted) return
   httpServer = createServer(app)
   initializeSocketServer(httpServer)
+  nativeStream.attach(httpServer)
   settlementWorker.start()
 
   httpServer.listen(env.PORT, () => {

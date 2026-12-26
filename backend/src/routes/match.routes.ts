@@ -25,6 +25,8 @@ import { latestDemo } from '../services/demo-match.service.js'
 import { Match } from '../models/match.model.js'
 import { AppError } from '../utils/AppError.js'
 
+import { listBalls } from '../services/ball-stream.js'
+
 const matchRouter = Router()
 
 matchRouter.param('id', async (request, response, next, value) => {
@@ -105,6 +107,8 @@ matchRouter.post(
   ordinaryMatch,
   cancelMatch,
 )
+
+matchRouter.get('/:id/balls', listBalls)
 
 matchRouter.get(
   '/:id/events',

@@ -1,4 +1,93 @@
-# Socket.IO Match Event API
+# Native WebSocket and Socket.IO match events
+
+## Native WebSocket
+
+Connect to `ws://localhost:5000/ws?matchId=demo&since=0` with a standard
+WebSocket client. In production use WSS and forward Upgrade headers for
+both /ws and /socket.io/ to the same Node server. Engine.IO handles only
+its own path and leaves /ws upgrades to the native server. The public
+stream has no write commands, JWTs or private notifications. Browser
+origins follow SOCKET_ALLOWED_ORIGINS or CLIENT_URL. Clients without
+an Origin header can connect.
+
+The required matchId is demo or a physical Match ObjectId. The optional
+since parameter defaults to 0. Use the last **successfully applied**
+nonnegative safe integer for that stream. Keep separate cursors for each ID.
+For demo, seq is the persisted streamSequence across restarts and cycles.
+For a physical ID it is the match-local sequenceNumber. The cycleId is the
+physical Match ObjectId. A cursor ahead of the current tail yields no
+frames until the stream passes that value.
+
+Illustrative frame with placeholder identifiers:
+
+```json
+{
+  "type": "ball", "seq": 106, "matchId": "demo", "cycleId": "<match ID>",
+  "innings": 1, "over": 18, "ball": 4, "legal": true,
+  "batter": "<player ID>", "bowler": "<player ID>",
+  "runs": 4, "runsOffBat": 4, "wicket": false,
+  "extras": {"wides":0,"noBalls":0,"byes":0,"legByes":0},
+  "score": {"runs":152,"wickets":4},
+  "commentary": "Four runs", "timestamp": "2026-12-26T10:00:00.000Z"
+}
+```
+
+Over and ball are 1-based. Illegal attempts can repeat a ball number.
+Runs include extras. The score snapshot belongs to that innings immediately
+after the delivery. Older events without a saved snapshot return null.
+Timestamp is the persisted event creation time, not a latency measurement.
+
+### Replay and connection safety
+
+1. Register the viewer in the selected room **before** reading the Match
+   cursor. Queue concurrent commits in a per-client sequence map.
+2. Capture lastEventSequence plus the current offset for demo. Query indexed
+   BallEvents strictly above since through that fixed upper bound in batches
+   of 128. [REST replay](api.md#public-ball-replay) uses the same reader.
+3. Drain queued frames in sequence order and switch to live mode without
+   yielding between the two operations. Ignore already sent sequences.
+   If a sequence is missing, close and retry from the last applied cursor.
+4. The post-commit simulator publisher supplies live frames. Serialize once
+   per subscribed stream per delivery. Live fan-out performs no database
+   reads and waits for neither prediction settlement nor external services.
+
+Malformed upgrades return HTTP 400, foreign origins 403 and capacity
+exhaustion 503. Unknown matches and client messages close with 1008.
+Replay failure, gaps or overflow close with 1013. Reconnect with backoff.
+The pending queue holds 128 distinct live deliveries per peer. Replay
+pauses above 256 KiB buffered output for up to five seconds. A send
+exceeding 512 KiB triggers closure. Heartbeats use SOCKET_PING_INTERVAL_MS
+and terminate a peer missing the next pong. Shutdown removes the upgrade
+handler, clears the timer and terminates clients. Live delivery currently
+assumes one simulator and publisher process. Reconnect after a restart.
+
+### Reproduce the local load test
+
+Use the [isolated test setup](../README.md#isolated-test-setup) with a
+transaction-capable MongoDB test URI. From backend run `npm test`, then
+`npm run test:ws-load` separately. The latter starts an ephemeral HTTP
+server, generates a separate test database and removes that database on
+exit. It uses the real demo scheduler at 2500 ms with deterministic balls.
+Ten of 50 clients disconnect after sequence 3 and resume after sequence 6.
+All clients must receive exactly sequences 1 through 10 in order.
+
+Local preliminary run: 500 expected, 500 received, 470 live and 30
+replayed. Zero missing, duplicate or out-of-order frames and zero failed
+assertions. Longest observed commit interval was 2514.33 ms.
+
+| Start to native client receipt | Mean | P95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Post-commit publisher entry | 4.45 ms | 13.57 ms | 14.25 ms |
+| Simulator runOneDelivery entry | 30.36 ms | 52.36 ms | 53.04 ms |
+
+The harness uses one monotonic clock in the same process and measures
+only live frames. Loopback results do not establish production network
+latency. The separate regression runs passed 239 backend and 95 frontend
+tests. Both REST collection templates produced 200, 200, 400, 400 via
+a request harness. A 135-delivery fixture returned identical REST and
+native frames across the batch boundary.
+
+## Socket.IO Match Event API
 
 The Socket.IO server shares the same HTTP server and port as the REST API.
 The base connection URL is `http://localhost:5000` locally.

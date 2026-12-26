@@ -449,10 +449,23 @@ Scheduler configuration:
 The in-memory scheduler is designed for a single backend process. It is
 not a distributed scheduler and does not claim multi-instance safety.
 
+### Native WebSocket and ordered replay
+
+With the backend running, open a raw WebSocket at
+`ws://localhost:5000/ws?matchId=demo&since=0`. Public score viewing needs
+no token. Save the last applied integer `seq` and use it as `since` on
+reconnect. The demo cursor continues across cycles. Fetch the same history
+over HTTP with `GET /api/matches/demo/balls?since=105` returning `{"balls":[...]}`.
+The dashboard continues to use Socket.IO on the same port.
+
+Run `npm run test:ws-load` in backend with the isolated test configuration.
+The local 50-client run delivered 500/500 frames including 30 replays.
+See [protocol, measurements and limitations](docs/socket-api.md#native-websocket).
+
 ### Socket.IO Server Setup
 
-The backend shares one Node.js HTTP server between Express REST APIs and
-Socket.IO. The WebSocket URL is the backend origin:
+Express, native WebSocket and Socket.IO share one Node.js HTTP server.
+Use this backend origin with a Socket.IO client:
 
 ```text
 http://localhost:5000

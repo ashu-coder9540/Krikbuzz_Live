@@ -492,10 +492,13 @@ export class MatchPersistenceService {
           streamId: 'demo' as const, demoCycle: match.demoCycle,
           streamSequence: match.demoOffset + event.sequenceNumber,
         }
+        const scored = next.innings.find(i => i.inningsNumber === event.inningsNumber)
+        if (!scored) throw new Error('Missing scoring innings')
         const eventDocument = await BallEvent.create(
           [{
             matchId: toObjectId(matchId),
             ...stream,
+            scoreAfter: { runs: scored.runs, wickets: scored.wickets },
             eventId: stableEventId,
             sequenceNumber: event.sequenceNumber,
             inningsNumber: event.inningsNumber,

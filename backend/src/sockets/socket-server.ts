@@ -105,7 +105,7 @@ let socketServer: KrikbuzzSocketServer | null = null
 let socketHttpServer: HttpServer | null = null
 let closePromise: Promise<void> | null = null
 
-function allowedOrigins(): string[] {
+export function allowedOrigins(): string[] {
   const configured = env.SOCKET_ALLOWED_ORIGINS
     ? env.SOCKET_ALLOWED_ORIGINS
         .split(',')
@@ -158,6 +158,7 @@ export function initializeSocketServer(httpServer: HttpServer): KrikbuzzSocketSe
     InterServerEvents,
     SocketData
   >(httpServer, {
+    destroyUpgrade: false, // The native /ws handler owns other upgrade paths.
     cors: {
       origin: origins,
       credentials: true,

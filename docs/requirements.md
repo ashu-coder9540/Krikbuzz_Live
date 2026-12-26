@@ -230,7 +230,16 @@ Acceptance criteria:
 
 ### M3 - Real-Time Communication
 
-Use Socket.IO for real-time communication.
+The competition requires a public native WebSocket at
+`/ws?matchId=demo&since=0` and HTTP recovery at
+`GET /api/matches/:id/balls?since=0` returning `{"balls":[...]}`.
+Send each committed delivery as a JSON ball with type `ball` and integer
+`seq`. Replay every sequence above the cursor in order before switching
+to live delivery. Keep the demo sequence increasing across cycles.
+All 50 connected viewers must receive each live ball within one second.
+See [protocol and local measurements](socket-api.md#native-websocket).
+
+Retain Socket.IO for existing dashboard updates and authenticated events.
 
 Requirements:
 

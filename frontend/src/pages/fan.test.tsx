@@ -201,7 +201,7 @@ it('locks a rejected duplicate and reconciles over REST', async () => {
   fireEvent.click(await screen.findByText('India'))
   fireEvent.click(submit())
   await screen.findByText(/already submitted/)
-  expect(calls(history).length).toBeGreaterThan(1)
+  await waitFor(() => expect(calls(history).length).toBeGreaterThan(1))
   expect(screen.queryByText('Submit prediction')).toBeNull()
 })
 

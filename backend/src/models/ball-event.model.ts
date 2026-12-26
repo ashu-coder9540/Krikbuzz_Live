@@ -67,6 +67,7 @@ const wicketDetailsSchema = new Schema<WicketDetails>(
 const ballEventSchema = new Schema<BallEventData, BallEventModel>(
   {
     streamId: { type: String, enum: ['demo'], immutable: true },
+    scoreAfter: { type: new Schema({ runs: Number, wickets: Number }, { _id: false }), immutable: true },
     streamSequence: { type: Number, min: 1, immutable: true, validate: Number.isSafeInteger },
     demoCycle: { type: Number, min: 1, immutable: true, validate: Number.isSafeInteger },
     matchId: {

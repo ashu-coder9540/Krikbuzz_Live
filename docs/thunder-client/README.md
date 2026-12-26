@@ -1,5 +1,19 @@
 # Thunder Client - Local API QA
 
+## Native WebSocket - ball replay
+
+Import the updated collection into Thunder Client or Postman. Set baseUrl
+to the HTTP origin, normally http://localhost:5000. Run the four GET requests
+in this folder. Expect 200 for 0 and 105, then 400 for a negative and an unsafe
+cursor. An empty array is valid before the demo has passed sequence 105.
+
+For the live check create a separate raw WebSocket request in your client
+at `ws://localhost:5000/ws?matchId=demo&since=0`. Record the last received
+seq, disconnect for three deliveries and reconnect with that number as since.
+Check that the next frame starts at seq + 1 and live frames follow replay.
+No auth header, subscription message or Socket.IO client is required.
+See [automated checks](../socket-api.md#native-websocket).
+
 ## M4 - Over buckets
 
 Import the updated Thunder collection and local environment or the Postman

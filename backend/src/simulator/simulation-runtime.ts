@@ -1,3 +1,4 @@
+import { nativeStream } from '../sockets/native-stream.js'
 import { settlementWorker } from '../services/settlement-worker.js'
 import { env } from '../config/env.js'
 import { MatchPersistenceService } from '../services/match-persistence.service.js'
@@ -8,7 +9,7 @@ import { DemoScheduler } from './demo-scheduler.js'
 import type { SimulationEventPublisher } from './simulation-publisher.js'
 import { tryGetSocketServer } from '../sockets/socket-server.js'
 
-const publish: SimulationEventPublisher = (event) => {
+export const publish: SimulationEventPublisher = (event) => {
   if (event.type === 'simulation.error') {
     const error = event.error
     const duplicate = typeof error === 'object' && error !== null && 'code' in error && error.code === 11000
@@ -20,6 +21,7 @@ const publish: SimulationEventPublisher = (event) => {
   }
   settlementWorker.signal(event)
   matchBroadcaster.publish(event)
+  nativeStream.publish(event)
 }
 
 export const demoScheduler = new DemoScheduler(

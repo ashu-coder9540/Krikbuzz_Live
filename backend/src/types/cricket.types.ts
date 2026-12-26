@@ -129,6 +129,7 @@ export interface InningsState {
 }
 
 export interface BallEvent {
+  scoreAfter?: { runs: number; wickets: number }
   streamId?: 'demo'
   streamSequence?: number
   demoCycle?: number
