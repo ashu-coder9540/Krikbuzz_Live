@@ -15,6 +15,10 @@ export const register: RequestHandler = async (request, response) => {
   const input = request.body as RegistrationInput
   const result = await registerUser(input)
 
+  if (request.path === '/signup') {
+    response.status(201).json({ token: result.accessToken, user: result.user })
+    return
+  }
   response.status(201).json({
     success: true,
     message: 'Registration successful',
@@ -26,11 +30,7 @@ export const login: RequestHandler = async (request, response) => {
   const input = request.body as LoginInput
   const result = await loginUser(input)
 
-  response.status(200).json({
-    success: true,
-    message: 'Login successful',
-    data: result,
-  })
+  response.status(200).json({ token: result.accessToken, user: result.user })
 }
 
 export const getMe: RequestHandler = async (request, response) => {

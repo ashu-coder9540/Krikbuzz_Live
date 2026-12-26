@@ -38,9 +38,9 @@ Verify the original challenge requirements before coding.
 | 1 | Setup and Authentication | 15% | Completed |
 | 2 | Cricket Match Engine | 35% | Completed |
 | 3 | Real-Time Match Centre | 55% | Completed |
-| 4 | Predictions and Leaderboards | 75% | MVP verified, chat deferred |
-| 5 | AI Integration and UI | 90% | Pending |
-| 6 | Testing and Deployment | 100% | Pending |
+| 4 | Predictions and Leaderboards | 75% | MVP and chat verified locally |
+| 5 | AI Integration and UI | 90% | Verified locally |
+| 6 | Testing and Deployment | 100% | Local validation complete, deployment pending |
 
 Progress percentages are planning targets, not measured
 completion.
@@ -380,7 +380,16 @@ feat: implement real-time cricket match centre
 - [x] Run [local 50-client test](socket-api.md#native-websocket) with ten reconnects.
 - [ ] Verify latency through the deployed proxy and production network.
 
-Moderated chat and AI features remain separate work.
+## Revised Steps 6-10 - Local completion checklist
+
+- [x] Step 6. Bound commentary batches, persist provenance and publish patches.
+- [x] Step 7. Serve public Ask with factual answers, refusal and version checks.
+- [x] Step 8. Moderate and store approved fan messages with a rolling limit.
+- [x] Step 9. Integrate match tabs, status, chat, commentary, Ask and G2 highlights.
+- [x] Step 10. Run isolated contracts, regression, local load, responsive browser and live Gemini checks.
+- [ ] Verify the hosted proxy, real network latency, day-long quota and screen-reader behavior before release.
+
+See [final validation](final-validation-report.md) for results and handoff.
 
 # Day 4 - Predictions and Leaderboards
 
@@ -471,10 +480,9 @@ Chat and AI remain outside this step.
 - [x] Create leaderboard UI.
 - [x] Implement real-time leaderboard updates.
 
-## Step 7 - Real-time chat (deferred)
+## Step 7 - Real-time chat (completed in Revised Step 8)
 
-M5 is mandatory under the original competition brief. Message persistence,
-AI moderation and chat UI remain pending.
+M5 is mandatory. See the implemented chat contract in [API documentation](api.md).
 
 ## Step 8 - Final integration testing and documentation
 
@@ -484,7 +492,7 @@ AI moderation and chat UI remain pending.
 - [x] Review collection contracts and document Day 5 inputs.
 
 The predictions and leaderboards MVP is complete. Backend lint findings are recorded
-in the verification notes. Chat is outside the MVP.
+in the verification notes. See Revised Step 8 for the later chat work.
 
 ### Day 5 inputs
 
@@ -504,8 +512,8 @@ Keep private picks, user records and credentials out of these inputs. No AI inte
 - [x] Use a single official Gemini client, bounded queue and request deadline.
 - [x] Validate structured output, categorize failures and log safe metadata.
 - [x] Add mocked tests and a developer-only READY check.
-- [ ] Implement M6(a) grounded per-ball commentary and M6(b) stored-data Q&A.
-- [ ] Implement M5 moderated chat. G2 innings summaries are optional.
+- [x] Implement M6(a) grounded per-ball commentary and M6(b) stored-data Q&A.
+- [x] Implement M5 moderated chat. G2 innings summaries are optional.
 
 See [AI setup and verification](ai-integration-design.md).
 
@@ -519,27 +527,27 @@ Estimated Time: 7-8 Hours
 - [x] Configure Gemini API credentials.
 - [x] Install appropriate Gemini SDK.
 - [x] Create reusable AI service.
-- [ ] Create structured match context builder.
-- [ ] Implement AI commentary.
-- [ ] Implement optional G2 innings summaries.
-- [ ] Implement Ask Match AI.
+- [x] Create structured match context builder.
+- [x] Implement AI commentary.
+- [x] Implement optional G2 innings summaries.
+- [x] Implement Ask Match AI.
 - [x] Implement AI request validation.
-- [ ] Implement grounding instructions.
+- [x] Implement grounding instructions.
 - [x] Implement request timeouts.
-- [ ] Implement caching.
-- [ ] Implement fallback responses.
+- [x] Implement caching.
+- [x] Implement fallback responses.
 - [x] Keep shared AI operations outside live scoring.
 
 ## Session 2 - AI Frontend
 
-- [ ] Create AI commentary component.
-- [ ] Create AI summary card.
-- [ ] Create Ask Match AI interface.
-- [ ] Display AI loading states.
-- [ ] Display AI error states.
-- [ ] Connect AI endpoints.
-- [ ] Add example questions.
-- [ ] Clearly distinguish AI-generated content.
+- [x] Create AI commentary component.
+- [x] Create AI summary card.
+- [x] Create Ask Match AI interface.
+- [x] Display AI loading states.
+- [x] Display AI error states.
+- [x] Connect AI endpoints.
+- [x] Add example questions.
+- [x] Clearly distinguish AI-generated content.
 
 ## Session 3 - UI and Analytics
 
@@ -548,7 +556,7 @@ Estimated Time: 7-8 Hours
 - [ ] Add responsive dashboard layout.
 - [ ] Add mobile-friendly tabs.
 - [ ] Improve prediction interface.
-- Deferred with chat - interface.
+- [x] Add chat interface.
 - [ ] Add required analytics.
 - [ ] Add run rate charts if time permits.
 - [ ] Improve accessibility.
@@ -557,15 +565,15 @@ Estimated Time: 7-8 Hours
 
 ## Testing
 
-- [ ] Test AI commentary accuracy.
-- [ ] Test AI match summaries.
-- [ ] Test match-related AI questions.
-- [ ] Test missing match data.
+- [x] Test AI commentary accuracy.
+- [x] Test AI match summaries.
+- [x] Test match-related AI questions.
+- [x] Test missing match data.
 - [x] Test AI service timeout.
 - [x] Test AI service failure.
-- [ ] Verify API keys are backend-only.
-- [ ] Test responsive layouts.
-- [ ] Run production builds.
+- [x] Verify API keys are backend-only.
+- [x] Test responsive layouts.
+- [x] Run production builds.
 
 ## Copilot Prompt
 
@@ -617,7 +625,7 @@ Estimated Time: 7-8 Hours
 - [ ] Test concurrent clients.
 - [ ] Test reconnect and missed-event recovery.
 - [ ] Test concurrent predictions.
-- Deferred with chat - moderation tests.
+- [x] Test chat moderation.
 - [ ] Test AI failure handling.
 - [ ] Review security vulnerabilities.
 
@@ -743,7 +751,7 @@ Do not merge broken code into the main branch.
 - Event persistence.
 - Reconnection and recovery.
 - Predictions and leaderboard.
-- M5 fan chat with AI moderation (pending).
+- M5 fan chat with AI moderation.
 - Required AI features.
 
 ## P1 - High Priority
@@ -833,7 +841,7 @@ Commit message:
 - [ ] Reconnection working.
 - [ ] Predictions working.
 - [ ] Leaderboard working.
-- [ ] M5 persistent, rate-limited and moderated fan chat.
+- [x] M5 persistent, rate-limited and moderated fan chat.
 - [ ] AI features working.
 - [ ] Responsive design verified.
 - [ ] Security reviewed.

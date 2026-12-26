@@ -27,7 +27,7 @@ const registerRateLimiter = createAuthRateLimiter()
 const loginRateLimiter = createAuthRateLimiter()
 
 authRouter.post(
-  '/register',
+  ['/register', '/signup'],
   registerRateLimiter,
   validateRequest({ body: authValidators.register }),
   register,

@@ -20,7 +20,8 @@ function GuestRoute() {
   const path = location.state?.from?.pathname
   const destination = typeof path === 'string' &&
     /^\/(?:matches\/(?:demo|[a-f\d]{24})|my-predictions|admin|profile)$/i.test(path) ? path : '/profile'
-  return <Navigate to={destination} replace />
+  const search = location.state?.from?.search === '?tab=chat' && destination.startsWith('/matches/') ? '?tab=chat' : ''
+  return <Navigate to={destination + search} replace />
 }
 
 export default GuestRoute

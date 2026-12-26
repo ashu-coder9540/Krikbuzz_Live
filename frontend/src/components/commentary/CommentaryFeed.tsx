@@ -46,6 +46,7 @@ export function CommentaryFeed({ item, innings, sequence, secondStarted, recent 
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <strong className={'rounded-md px-2 py-1 text-xs uppercase ' + style}>{ball.outcome || label}</strong>
+              {ball.commentarySource === 'AI' && <span className="caption text-accent-400">AI commentary</span>}
               <span className="caption">Innings {ball.inningsNumber} · #{ball.sequenceNumber}</span>
               {ball.timestamp && <time className="text-xs text-slate-400" dateTime={ball.timestamp}>
                 {new Date(ball.timestamp).toLocaleTimeString()}</time>}

@@ -69,9 +69,9 @@ transaction-capable MongoDB test URI. From backend run `npm test`, then
 server, generates a separate test database and removes that database on
 exit. It uses the real demo scheduler at 2500 ms with deterministic balls.
 Ten of 50 clients disconnect after sequence 3 and resume after sequence 6.
-All clients must receive exactly sequences 1 through 10 in order.
+All clients must receive exactly sequences 1 through 23 in order. The current test runs a commentary worker with mocked generation, timeout and rate limit failures. See [latest measurements](final-validation-report.md).
 
-Local preliminary run: 500 expected, 500 received, 470 live and 30
+Historical ten-ball run before commentary integration: 500 expected, 500 received, 470 live and 30
 replayed. Zero missing, duplicate or out-of-order frames and zero failed
 assertions. Longest observed commit interval was 2514.33 ms.
 
@@ -86,6 +86,20 @@ latency. The separate regression runs passed 239 backend and 95 frontend
 tests. Both REST collection templates produced 200, 200, 400, 400 via
 a request harness. A 135-delivery fixture returned identical REST and
 native frames across the batch boundary.
+
+## Fan events on Socket.IO
+
+Subscribe using match:join on the shared Socket.IO connection. The dashboard
+uses the physical ID. A public demo subscription also receives current-cycle
+messages. Events carry cycleId so clients can discard late updates.
+
+- `match:commentary:update` includes matchId, cycleId, local sequenceNumber,
+  seq (global for demo), commentary and commentarySource (AI or fallback).
+  Replace the existing text by cycleId and sequenceNumber. Re-read the
+  commentary page on reconnect. No extra native ball frame is created.
+- `match:chat:message` carries id, matchId, cycleId, name, text and createdAt
+  only after moderation and insertion. Merge with GET chat history by id.
+  Submit through authenticated REST only. Room membership grants no write access.
 
 ## Socket.IO Match Event API
 

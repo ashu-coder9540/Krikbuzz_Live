@@ -21,12 +21,8 @@ export async function register(
 export async function login(
   credentials: LoginCredentials,
 ): Promise<AuthResponse> {
-  const response = await api.post<ApiSuccessResponse<AuthResponse>>(
-    '/auth/login',
-    credentials,
-  )
-
-  return response.data.data
+  const { data } = await api.post<{ token: string; user: User }>('/auth/login', credentials)
+  return { accessToken: data.token, user: data.user }
 }
 
 export async function getCurrentUser(): Promise<User> {

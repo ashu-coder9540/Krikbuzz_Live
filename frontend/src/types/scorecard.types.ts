@@ -9,6 +9,7 @@ export interface Delivery {
   inningsNumber: Innings
   deliveryNotation: string
   commentary: string
+  commentarySource?: 'AI' | 'fallback'
   eventId?: string
   timestamp?: string
   batter?: Person

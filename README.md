@@ -18,7 +18,9 @@
 Krikbuzz Live is a real-time cricket match centre with live scores,
 ball-by-ball commentary, match statistics, virtual-point predictions
 and leaderboards. Guests can follow matches and rankings. Signed-in
-fans can submit predictions and track their results. Mandatory moderated fan chat and AI-generated match insights are pending.
+fans can submit predictions and track their results. Fans can also follow moderated chat, ask about the scorecard and see
+verified Gemini commentary. See the [validation report](docs/final-validation-report.md)
+for test evidence, remaining risks and the competition walkthrough.
 
 ## 🎯 Problem Statement
 
@@ -65,7 +67,10 @@ suite uses a separate, generated test database on that test server to isolate
 global totals. See [collection testing](docs/thunder-client/README.md#leaderboard-apis).
 Day 4 Step 6 adds [prediction panels, history and leaderboards](#predictions-and-rankings).
 Day 4 Step 8 verifies the [full prediction workflow](#day-4-verification). The [Gemini backend foundation](docs/ai-integration-design.md) is ready.
-M5 moderated chat and M6 commentary and Q&A are still pending.
+Open [Watch Live](http://localhost:5173/matches/demo) for predictions,
+rankings, commentary, Fan chat and Ask the Match. Chat posts require a fan
+account and working moderation. Guests can read chat and ask questions.
+Scorecard offers three on-demand highlights for completed innings.
 
 Use a replica set for match creation and simulation. Set `SIMULATION_INTERVAL_MS=10000`
 for seven-second next-ball windows. Existing faster overrides skip these windows.
@@ -110,7 +115,7 @@ See [local prediction QA](docs/thunder-client/README.md#prediction-apis).
 - Correct prediction statistics.
 - Match-specific leaderboards.
 
-### 💬 Live Fan Chat (deferred, not implemented)
+### 💬 Live Fan Chat
 
 - Match-specific chat rooms.
 - Real-time messaging.
@@ -122,7 +127,7 @@ See [local prediction QA](docs/thunder-client/README.md#prediction-apis).
 ### 🤖 AI-Powered Insights
 
 - AI-generated cricket commentary.
-- Intelligent match summaries.
+- Verified completed-innings highlights.
 - Match-related question answering.
 - Context-aware AI responses.
 - Grounded match statistics.
@@ -176,7 +181,7 @@ flowchart TD
     D[Authentication Service]
     E[Cricket Match Engine]
     F[Prediction Service]
-    G[Chat Service - deferred]
+    G[Moderated Chat Service]
     H[AI Service]
     I[(MongoDB Atlas)]
     J[Gemini API]
@@ -269,7 +274,7 @@ krikbuzz-live/
 | PredictionOpportunity | Match windows, allowed selections and frozen rewards |
 | Prediction | One selection per user and opportunity, with the final grade |
 | PointsLedger | One entry per settled prediction, including zero-point outcomes |
-| Messages | Deferred with chat |
+| ChatMessage | Approved messages scoped to a physical match |
 | AISummaries | AI-generated match summaries |
 
 ## 🚀 Getting Started
@@ -316,6 +321,7 @@ INNINGS_BREAK_MS=10000
 AI_ENABLED=false
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.1-flash-lite
+AI_COMMENTARY_BATCH_MS=6000
 AI_TIMEOUT_MS=5000
 AI_MAX_CONCURRENT_REQUESTS=3
 ```
@@ -470,7 +476,7 @@ over HTTP with `GET /api/matches/demo/balls?since=105` returning `{"balls":[...]
 The dashboard continues to use Socket.IO on the same port.
 
 Run `npm run test:ws-load` in backend with the isolated test configuration.
-The local 50-client run delivered 500/500 frames including 30 replays.
+The local 50-client run delivered 1150/1150 frames including 30 replays.
 See [protocol, measurements and limitations](docs/socket-api.md#native-websocket).
 
 ### Socket.IO Server Setup
@@ -870,9 +876,9 @@ tokens. See [Socket.IO testing](docs/socket-api.md#testing) for live checks.
 | Day 1 | Project Setup and Authentication | Completed |
 | Day 2 | Cricket Match Engine and REST APIs | Completed |
 | Day 3 | Real-Time Match Centre | Completed |
-| Day 4 | Predictions and Leaderboards | MVP verified, chat deferred |
-| Day 5 | AI Integration and UI Improvements | Shared backend foundation complete |
-| Day 6 | Testing, Deployment and Submission | Pending |
+| Day 4 | Predictions and Leaderboards | Verified, including moderated chat |
+| Day 5 | AI Integration and UI Improvements | Integrated, see local validation report |
+| Day 6 | Testing, Deployment and Submission | Local QA complete. Deployment and submission pending |
 
 Detailed roadmap:
 

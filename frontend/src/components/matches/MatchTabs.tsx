@@ -10,9 +10,10 @@ import { MatchInfo } from './MatchInfo'
 import { ScorecardPanel } from '../scorecard/ScorecardPanel'
 import { MatchStatistics } from '../scorecard/MatchStatistics'
 import { Leaderboard } from '../predictions/Leaderboard'
+import { AskPanel, ChatPanel, Highlights } from './FanPanels'
 import { CommentaryFeed } from '../commentary/CommentaryFeed'
 
-const tabs = { live: 'Live', scorecard: 'Scorecard', commentary: 'Commentary', statistics: 'Statistics', info: 'Match Info', leaderboard: 'Rankings' }
+const tabs = { live: 'Live', scorecard: 'Scorecard', commentary: 'Commentary', statistics: 'Statistics', info: 'Match Info', leaderboard: 'Rankings', chat: 'Fan chat', ask: 'Ask the Match' }
 const keys = Object.keys(tabs) as (keyof typeof tabs)[]
 const inningsNumbers = [1, 2] as const
 
@@ -75,6 +76,8 @@ export function MatchTabs({ item, game, children }: { item: Match; game: Present
     </div>
     <div role="tabpanel" tabIndex={0} aria-labelledby={'tab-' + tab} id="match-panel" className="min-w-0 space-y-5">
       {tab === 'live' && children}
+      {tab === 'ask' && <AskPanel key={item._id} id={item._id} />}
+      {tab === 'chat' && <ChatPanel key={item._id} id={item._id} />}
       {tab === 'leaderboard' && <Leaderboard key={item._id} matchId={item._id} />}
       {tab === 'info' && <MatchInfo item={item} game={game} />}
       {report && <>
@@ -98,6 +101,8 @@ export function MatchTabs({ item, game, children }: { item: Match; game: Present
           {resource.data && <div className="caption h-4" role="status">
             {resource.refreshing ? 'Updating figures…' : 'Innings ' + selected + ' · ' + tabs[tab]}
           </div>}
+          {tab === 'scorecard' && card?.status === 'completed' &&
+            <Highlights key={item._id + selected} id={item._id} innings={selected} />}
           {tab === 'scorecard' && card && <ScorecardPanel card={card} />}
           {tab === 'statistics' && figures && <MatchStatistics stats={figures} />}
           {resource.data && !(tab === 'scorecard' ? card : figures) && <p>No figures available for this innings.</p>}

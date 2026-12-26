@@ -1,3 +1,4 @@
+import { commentaryWorker } from '../services/ai/commentary.js'
 import { nativeStream } from '../sockets/native-stream.js'
 import { settlementWorker } from '../services/settlement-worker.js'
 import { env } from '../config/env.js'
@@ -22,6 +23,7 @@ export const publish: SimulationEventPublisher = (event) => {
   settlementWorker.signal(event)
   matchBroadcaster.publish(event)
   nativeStream.publish(event)
+  if (event.type === 'ball.committed') commentaryWorker.signal()
 }
 
 export const demoScheduler = new DemoScheduler(

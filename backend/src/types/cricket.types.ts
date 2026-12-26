@@ -129,6 +129,11 @@ export interface InningsState {
 }
 
 export interface BallEvent {
+  commentarySource?: 'AI' | 'fallback'
+  commentaryStatus?: 'pending' | 'done'
+  commentaryAt?: Date
+  commentaryLease?: Date
+  commentaryAttempts?: number
   scoreAfter?: { runs: number; wickets: number }
   streamId?: 'demo'
   streamSequence?: number

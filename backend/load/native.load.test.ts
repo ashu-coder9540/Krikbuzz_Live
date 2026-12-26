@@ -6,7 +6,10 @@ import { it, expect, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import app from '../src/app.js'
 import { connectDB } from '../src/config/db.js'
-import { env } from '../src/config/env.js'
+import { commentaryWorker } from '../src/services/ai/commentary.js'
+import * as provider from '../src/services/ai/gemini.js'
+import { BallEvent } from '../src/models/ball-event.model.js'
+import { aiConfig, env } from '../src/config/env.js'
 import { settlementWorker } from '../src/services/settlement-worker.js'
 import { DemoScheduler } from '../src/simulator/demo-scheduler.js'
 import { MatchSimulator } from '../src/simulator/match-simulator.js'
@@ -19,19 +22,32 @@ function stats(times: number[]) {
   return {
     count: times.length,
     meanMs: times.reduce((a,b) => a+b, 0) / times.length,
+    medianMs: (sorted[Math.floor((times.length-1)/2)]! + sorted[Math.floor(times.length/2)]!) / 2,
     p95Ms: sorted[Math.ceil(times.length * 0.95) - 1],
     maxMs: sorted.at(-1),
   }
 }
 
 // Run separately from the parallel unit suite to avoid measuring test contention.
-it('delivers ten demo balls to fifty viewers including ten reconnects', async () => {
+it('delivers twenty-three demo balls to fifty viewers including ten reconnects', async () => {
   const original = env.MONGODB_TEST_URI
   if (!original) throw new Error('Missing test URI')
   const db = 'ws_load_' + new Types.ObjectId()
   const uri = new URL(original)
   uri.pathname = '/' + db
   env.MONGODB_TEST_URI = uri.toString()
+  const originalAI = { ...aiConfig }
+  Object.assign(aiConfig, { AI_ENABLED: true, error: undefined, AI_TIMEOUT_MS: 800, AI_COMMENTARY_BATCH_MS: 4000 })
+  const mock = vi.spyOn(provider, 'generate')
+    .mockImplementationOnce((_req, signal) => new Promise(resolve => {
+      signal.addEventListener('abort', () => resolve('PROVIDER'), { once: true })
+    }))
+    .mockResolvedValueOnce('RATE_LIMIT')
+    .mockImplementation(async req => {
+      const records = JSON.parse(req.prompt) as { id: string; label: string; runs: string }[]
+      const lines = records.map(row => ({ id: row.id, text: row.label + '! ' + row.runs + ' added.' }))
+      return { candidates: [{ content: { parts: [{ text: JSON.stringify({ lines }) }] } }] } as import('@google/genai').GenerateContentResponse
+    })
   const server = createServer(app)
   const starts: number[] = []
   const commits: number[] = []
@@ -76,6 +92,7 @@ it('delivers ten demo balls to fifty viewers including ten reconnects', async ()
       await once(socket, 'open')
     }
     settlementWorker.start()
+    commentaryWorker.start()
     await loop.start()
     await Promise.all(viewers.map(connect))
     const connected = nativeStream.size
@@ -92,25 +109,39 @@ it('delivers ten demo balls to fifty viewers including ten reconnects', async ()
     await Promise.all(subset.map(connect))
     await until(6)
     await until(10)
+    await until(14)
+    await until(18)
+    await until(22)
+    await until(23)
     await loop.stop()
     await delay(100)
-    const expected = Array.from({length: 10}, (_, i) => i + 1)
+    await commentaryWorker.stop()
+    await commentaryWorker.flush()
+    const ai = await BallEvent.countDocuments({ commentarySource: 'AI' })
+    const fallback = await BallEvent.countDocuments({ commentarySource: 'fallback' })
+    const expected = Array.from({length: 23}, (_, i) => i + 1)
     const duplicates = viewers.reduce((n,v) => n + v.received.length - new Set(v.received).size, 0)
     const missing = viewers.reduce((n,v) => n + expected.filter(seq => !v.received.includes(seq)).length, 0)
     const gaps = commits.slice(1).map((t,i) => t - commits[i]!)
-    const report = { connected, balls: commits.length, expected: 500,
+    const report = { connected, balls: commits.length, expected: 1150, ai, fallback,
       received: viewers.flatMap(v => v.received).length, missing, duplicates,
       replayed: subset.flatMap(v => v.received.filter(seq => seq >= 4 && seq <= 6)).length,
       commitToClient: stats(live), simulatorToClient: stats(total), maxGapMs: Math.max(...gaps), errors }
     console.info(JSON.stringify(report))
-    expect(report).toMatchObject({ connected: 50, balls: 10, received: 500, missing: 0, duplicates: 0,
-      replayed: 30, errors: [], commitToClient: { count: 470 } })
+    expect(report).toMatchObject({ connected: 50, balls: 23, received: 1150, missing: 0, duplicates: 0,
+      replayed: 30, errors: [], commitToClient: { count: 1120 } })
+    expect(ai).toBeGreaterThan(0)
+    expect(fallback).toBeGreaterThanOrEqual(2)
+    expect(ai + fallback).toBe(23)
     for (const v of viewers) expect(v.received).toEqual(expected)
     expect(Math.max(...live)).toBeLessThanOrEqual(1000)
     expect(Math.max(...total)).toBeLessThanOrEqual(1000)
     expect(report.maxGapMs).toBeLessThanOrEqual(3000)
   } finally {
     await loop.stop()
+    await commentaryWorker.stop()
+    mock.mockRestore()
+    Object.assign(aiConfig, originalAI)
     run.mockRestore()
     for (const v of viewers) v.socket?.terminate()
     await settlementWorker.stop()
@@ -120,4 +151,4 @@ it('delivers ten demo balls to fifty viewers including ten reconnects', async ()
     await mongoose.disconnect()
     env.MONGODB_TEST_URI = original
   }
-}, 60000)
+}, 95000)

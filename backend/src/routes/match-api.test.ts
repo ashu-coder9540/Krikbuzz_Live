@@ -482,7 +482,7 @@ describe('Match and Team REST API integration', () => {
   it('completes a deterministic two-innings match and preserves database consistency', async () => {
     const login = await request(app).post('/api/auth/login')
       .send({ email: adminUser.email, password: 'TemporaryApiPassword!123' }).expect(200)
-    const authorization = 'Bearer ' + login.body.data.accessToken
+    const authorization = 'Bearer ' + login.body.token
     const created = await request(app)
       .post('/api/matches')
       .set('Authorization', authorization)
@@ -509,7 +509,7 @@ describe('Match and Team REST API integration', () => {
     if (!address || typeof address === 'string') throw new Error('Missing test port')
     const manager = new SimulationManager(new MatchPersistenceService(),
       new SeededRandomGenerator(20261224), event => matchBroadcaster.publish(event), undefined, 10, 30)
-    const viewers = [{}, { token: userToken }, { token: login.body.data.accessToken }].map(auth => ({
+    const viewers = [{}, { token: userToken }, { token: login.body.token }].map(auth => ({
       socket: io('http://127.0.0.1:' + address.port, { auth, autoConnect: false, transports: ['websocket'] }),
       balls: [] as number[], scores: [] as number[], commentary: [] as string[],
       totals: [] as number[], order: [] as string[],

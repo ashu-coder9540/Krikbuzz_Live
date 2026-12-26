@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import { SocketContext } from '../context/socket-context'
+import type { CommentaryUpdate } from '../types/socket.types'
 import { fetchCommentary } from '../services/match.service'
 import type { Delivery, Innings } from '../types/scorecard.types'
 import { mergeDeliveries, pageSize } from '../utils/deliveries'
@@ -30,6 +32,25 @@ export function useCommentary(id: string, innings: Innings, sequence: number,
   const [live, setLive] = useState<Delivery[]>([])
   const [failed, setFailed] = useState(false)
   const [attempt, retry] = useState(0)
+  const socket = useContext(SocketContext)?.socket
+  const [updates, setUpdates] = useState<CommentaryUpdate[]>([])
+  useEffect(() => {
+    if (!socket) return
+    function patch(update: CommentaryUpdate) {
+      if (update.cycleId !== id) return
+      setUpdates(old => [...old.filter(v => v.sequenceNumber !== update.sequenceNumber), update].slice(-60))
+    }
+    function recover() {
+      if (!cursor) setAnchor({ last: sequence, secondStarted })
+      retry(n => n + 1)
+    }
+    socket.on('match:commentary:update', patch)
+    socket.on('connect', recover)
+    return () => {
+      socket.off('match:commentary:update', patch)
+      socket.off('connect', recover)
+    }
+  }, [socket, id, cursor, sequence, secondStarted])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -69,7 +90,10 @@ export function useCommentary(id: string, innings: Innings, sequence: number,
     } else setCursor({ end, floor: page?.floor ?? 0, ceiling: latest })
   }
   return {
-    rows, failed, loading: !failed && !page,
+    rows: rows.map(row => {
+      const update = updates.find(v => v.sequenceNumber === row.sequenceNumber)
+      return update ? { ...row, commentary: update.commentary, commentarySource: update.commentarySource } : row
+    }), failed, loading: !failed && !page,
     retry: () => { setFailed(false); retry(n => n + 1) },
     older: page && oldest && oldest > page.floor + 1 ? () => navigate(oldest - 1) : null,
     newer: cursor && page && cursor.end + pageSize < latest ? () => navigate(cursor.end + pageSize) : null,

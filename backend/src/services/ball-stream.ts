@@ -35,7 +35,8 @@ export function publicBall(matchId: string, cycleId: string, seq: number,
     runs: ball.totalRuns, runsOffBat: ball.runsOffBat, extras: { wides, noBalls, byes, legByes },
     legal: ball.isLegalDelivery, wicket: ball.wicket.isWicket,
     score: score ? { runs: score.runs, wickets: score.wickets } : null,
-    commentary: ball.commentary ?? '', timestamp,
+    commentary: ball.commentary ?? '',
+    commentarySource: 'commentarySource' in ball ? ball.commentarySource ?? 'fallback' : 'fallback', timestamp,
   }
 }
 

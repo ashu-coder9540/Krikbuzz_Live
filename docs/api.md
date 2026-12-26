@@ -2,6 +2,39 @@
 
 Base URL: `http://localhost:5000`
 
+## Competition routes
+
+Use JSON bodies. The following responses are direct. The older data
+envelope remains on match listings, predictions and standings.
+
+| Route | Request and access | Success |
+| --- | --- | --- |
+| GET /api/health | Public liveness | 200 `{"status":"ok"}` |
+| GET /api/health/details | Public readiness | 200 when connected, 503 otherwise |
+| POST /api/auth/signup | `{"email":"fan@example.org","password":"<local password>","name":"Fan"}` | 201 `{token,user}` |
+| POST /api/auth/login | Same email and password, omit name | 200 `{token,user}` |
+| GET /api/matches | Public | 200 with demo in data.items when active and eligible |
+| POST /api/matches/:id/simulate | Admin Bearer JWT | 200 starts an ordinary scheduled match. Demo acknowledges automatic operation without resetting or advancing it |
+| POST /api/matches/:id/chat | Fan JWT, `{"text":"Great bowling!"}` | 201 `{message}` after approval and persistence |
+| GET /api/matches/:id/chat | Public, optional before message ObjectId | 200 `{messages,next}` |
+| POST /api/matches/:id/ask | Public, `{"question":"Who is the top scorer?"}` | 200 `{"answer":"..."}` including unsupported-data refusals |
+| GET /api/matches/:id/highlights?innings=1 | Public, completed innings 1 or 2 | 200 `{source,highlights}` with three verified facts, 409 if incomplete |
+
+All competition match routes resolve demo to one physical cycle. Pin an ObjectId
+for consistent history across rollover. Ask and highlights share 20 requests
+per minute per IP. Questions accept 1-240 trimmed characters. Chat allows
+1-300 trimmed characters and five valid submission attempts per fan globally
+in a rolling ten seconds. Rejected moderation attempts count. History returns
+up to 30 approved messages oldest first within the page. Pass next as before
+for older messages. The response includes id, cycleId, matchId, name, text
+and createdAt. Render text without HTML interpretation.
+
+Invalid inputs return 400, missing or invalid login 401, wrong role 403,
+unknown match 404, blocked chat 422 and throttled calls 429. When moderation
+is unavailable, chat returns 503 without persistence or broadcast. Ask falls
+back to the retrieved facts or states that the information is unavailable.
+See [AI boundaries](ai-integration-design.md) and [validation](final-validation-report.md).
+
 ## Public ball replay
 
 `GET /api/matches/:id/balls?since=105` accepts `demo` or a physical Match
@@ -50,7 +83,7 @@ For protected routes, send:
 Authorization: Bearer <access-token>
 ```
 
-Registration and login return `data.accessToken`. The same access token
+Legacy register returns `data.accessToken`. Signup and login use the top-level `token`. The same access token
 can authenticate a Socket.IO connection through `auth.token`. Omit that
 property for anonymous public viewing. Keep the Bearer prefix on REST
 requests only. Never send credentials in query parameters. Use HTTPS and

@@ -13,6 +13,9 @@ import { api } from '../services/api'
 import { prediction } from '../services/prediction.service'
 import type { LiveSocket, MatchStatus } from '../types/socket.types'
 import type { User } from '../types/auth.types'
+import { ChatPanel, AskPanel, Highlights } from '../components/matches/FanPanels'
+import { useCommentary } from '../hooks/useCommentary'
+import type { Delivery } from '../types/scorecard.types'
 import GuestRoute from '../components/GuestRoute'
 import MyPredictions from './MyPredictions'
 
@@ -99,6 +102,80 @@ afterEach(() => {
   cleanup()
   listeners.clear()
   vi.useRealTimers()
+})
+
+it('labels verified fallback innings highlights without claiming AI selection', async () => {
+  get.mockImplementation(async url => url.endsWith('/highlights') ?
+    { data: { source: 'fallback', highlights: ['Score', 'Boundaries', 'Extras'] } } : response(routes[url]))
+  render(tree(<Highlights id={id} innings={1} />))
+  fireEvent.click(screen.getByText('Show innings highlights'))
+  await screen.findByText('Innings highlights')
+  expect(screen.getAllByRole('listitem')).toHaveLength(3)
+  expect(screen.queryByText('AI-selected highlights')).toBeNull()
+})
+
+it('asks a suggested question and displays the exact server answer', async () => {
+  post.mockResolvedValueOnce({ data: { answer: 'The match was tied.' } })
+  render(tree(<AskPanel id={id} />, null))
+  fireEvent.click(screen.getByText('Who is the top scorer?'))
+  await screen.findByText('The match was tied.')
+  expect(post).toHaveBeenCalledWith('/matches/' + id + '/ask',
+    { question: 'Who is the top scorer?' }, expect.anything())
+})
+
+it('renders chat as text, deduplicates approved messages and refreshes after reconnect', async () => {
+  const path = '/matches/' + id + '/chat'
+  const message = { id: 'abc', name: 'Fan', cycleId: id, text: '<img src=x onerror=alert(1)>', createdAt: new Date().toISOString() }
+  get.mockImplementation(async url => url === path ? { data: { messages: [message], next: null } } : response(routes[url]))
+  const view = render(tree(<ChatPanel id={id} />, null))
+  await screen.findByText(message.text)
+  expect(screen.getByText('Sign in to join the chat')).toBeTruthy()
+  emit('match:chat:message', message)
+  emit('match:chat:message', { ...message, id: 'def', cycleId: 'elsewhere' })
+  expect(screen.getAllByText(message.text)).toHaveLength(1)
+  expect(view.container.querySelector('img')).toBeNull()
+  const count = calls(path).length
+  emit('connect')
+  await waitFor(() => expect(calls(path).length).toBeGreaterThan(count))
+  view.unmount()
+  expect(listeners.get('match:chat:message')?.size ?? 0).toBe(0)
+})
+
+it('shows an approved chat response once when the socket event is repeated', async () => {
+  get.mockImplementation(async url => url.endsWith('/chat') ? { data: { messages: [], next: null } } : response(routes[url]))
+  const message = { id: 'sent', name: 'Fan', text: 'Nice ball', cycleId: id, createdAt: new Date().toISOString() }
+  post.mockResolvedValueOnce({ data: { message } })
+  render(tree(<ChatPanel id={id} />))
+  await screen.findByText(/No messages yet/)
+  fireEvent.change(screen.getByLabelText('Chat message'), { target: { value: message.text } })
+  fireEvent.click(screen.getByText('Send'))
+  await screen.findByText(message.text)
+  emit('match:chat:message', message)
+  expect(screen.getAllByText(message.text)).toHaveLength(1)
+})
+
+it.each([[422, /Message blocked/], [429, /Too many requests/], [503, /Moderation unavailable/]] as const)(
+  'explains chat failure %s without adding rejected content', async (status, expected) => {
+    get.mockImplementation(async url => url.endsWith('/chat') ? { data: { messages: [], next: null } } : response(routes[url]))
+    post.mockRejectedValueOnce({ isAxiosError: true, response: { status } })
+    render(tree(<ChatPanel id={id} />))
+    await screen.findByText(/No messages yet/)
+    fireEvent.change(screen.getByLabelText('Chat message'), { target: { value: 'fixture' } })
+    fireEvent.click(screen.getByText('Send'))
+    await screen.findByText(expected)
+    expect(screen.queryByRole('listitem')).toBeNull()
+  })
+
+it('patches a single delivery in place without applying cross-cycle commentary', async () => {
+  const delivery = { sequenceNumber: 1, inningsNumber: 1, commentary: 'Dot ball' } as Delivery
+  routes['/matches/' + id + '/commentary'] = { items: [delivery] }
+  const recent = [delivery]
+  const view = renderHook(() => useCommentary(id, 1, 1, false, recent), { wrapper: ({children}) => tree(children) })
+  await waitFor(() => expect(view.result.current.loading).toBe(false))
+  const update = { cycleId: id, sequenceNumber: 1, commentary: 'One line', commentarySource: 'AI' }
+  emit('match:commentary:update', update)
+  emit('match:commentary:update', { ...update, cycleId: 'other', commentary: 'Wrong' })
+  expect(view.result.current.rows).toEqual([{ ...delivery, commentary: 'One line', commentarySource: 'AI' }])
 })
 
 it('renders winner options and submits exactly the selected IDs once', async () => {

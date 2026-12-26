@@ -1,7 +1,9 @@
 import 'dotenv/config'
 import { createServer, type Server } from 'node:http'
 import mongoose from 'mongoose'
+import { commentaryWorker } from './services/ai/commentary.js'
 import { settlementWorker } from './services/settlement-worker.js'
+import { ChatMessage } from './models/chat-message.model.js'
 import { PointsLedger } from './models/points-ledger.model.js'
 import { Prediction } from './models/prediction.model.js'
 import { PredictionOpportunity } from './models/prediction-opportunity.model.js'
@@ -38,6 +40,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
     shutdownFailed = true
   }
 
+  await commentaryWorker.stop()
   await settlementWorker.stop()
 
   try {
@@ -100,7 +103,7 @@ async function startServer(): Promise<void> {
   // Admission depends on the unique indexes even on a fresh deployment.
   try {
     await Promise.all([Prediction.init(), PredictionOpportunity.init(), PointsLedger.init(),
-      Match.init(), BallEvent.init(), Team.init(), Player.init()])
+      ChatMessage.init(), Match.init(), BallEvent.init(), Team.init(), Player.init()])
   } catch {
     await mongoose.disconnect()
     throw new Error('Could not initialize application indexes')
@@ -122,6 +125,7 @@ async function startServer(): Promise<void> {
   initializeSocketServer(httpServer)
   nativeStream.attach(httpServer)
   settlementWorker.start()
+  commentaryWorker.start()
 
   httpServer.listen(env.PORT, () => {
     console.info(`Krikbuzz Live API listening on port ${env.PORT}`)

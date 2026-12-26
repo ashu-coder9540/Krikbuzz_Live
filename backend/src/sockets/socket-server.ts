@@ -64,6 +64,11 @@ export interface ClientToServerEvents {
 }
 
 export interface ServerToClientEvents {
+  'match:chat:message': (payload: import('../services/chat.service.js').PublicMessage) => void
+  'match:commentary:update': (payload: {
+    matchId: string; cycleId: string; sequenceNumber: number; seq: number
+    commentary: string; commentarySource: 'AI' | 'fallback'
+  }) => void
   'demo:cycle': (payload: { matchId: string, cycle: number, streamSequence: number }) => void
   'leaderboard:updated': (payload: { matchId: string }) => void
   'prediction:evaluated': (payload: Evaluation) => void

@@ -1,3 +1,4 @@
+import { aiConfig } from '../config/env.js'
 import { predictionIntervalMs } from '../config/prediction.config.js'
 import { overKey } from '../utils/over-bucket.js'
 import { lockWindows, openBall, openOver } from './opportunity.service.js'
@@ -523,6 +524,9 @@ export class MatchPersistenceService {
                   : undefined,
             },
             commentary: event.commentary ?? '',
+            commentarySource: 'fallback',
+            commentaryStatus: aiConfig.AI_ENABLED && !aiConfig.error ? 'pending' : 'done',
+            commentaryAt: new Date(),
           }],
           { session },
         )

@@ -1,5 +1,21 @@
 # Thunder Client - Local API QA
 
+## Competition - Fan features
+
+Use an isolated local replica set and start the backend with AI enabled.
+Keep credentials in local variables. Run Signup fan once with a fresh
+userEmail and userPassword, or use Login with an existing account.
+The new login token path is `token`. Save it as userToken. Obtain adminToken
+from the admin login separately. Run the M4 folder for prediction and ranking
+checks, then the Fan features folder for chat, Ask and simulation access.
+
+Expect 201 on safe chat, 422 on the abusive sample, and only approved
+messages in GET history. Unavailable moderation returns 503. Six attempts
+in ten seconds should return 429 on the sixth. Ask returns an answer
+for known facts and refuses weather. Simulation expects 401 for a guest,
+403 for a fan and 200 for the admin demo status. Demo simulation runs
+automatically. These requests can consume Gemini quota.
+
 ## Native WebSocket - ball replay
 
 Import the updated collection into Thunder Client or Postman. Set baseUrl
@@ -49,7 +65,7 @@ add requests for proposed or unimplemented APIs.
    `npm run seed:admin` command from `backend/`.
 6. Keep the provided local fan placeholders, or update them. Run **Register
    fan** once, then **Fan login**. Registration never grants admin access.
-7. Run **Admin login** and **Fan login**. Copy `data.accessToken` from each
+7. Run **Admin login** and **Fan login**. Copy `token` from each
    response into `adminToken` or `userToken` in the selected local environment.
    Token values remain local environment data and are not committed.
 8. Run **List teams**. From its `data.items`, copy the `_id` of the India team
@@ -73,10 +89,10 @@ responses use `{ "success": true, "message": "...", "data": ... }`; errors use
 
 | Folder | Request | What to check |
 |---|---|---|
-| Health | Health check | 200 and `data.database` is `connected`. |
+| Health | Health check | 200 with `{"status":"ok"}`. Database status is at /api/health/details. |
 | Authentication | Register fan | 201; response has `data.user` and `data.accessToken`. Duplicate email returns 409. |
 | Authentication | Admin login | 200; login uses the same `/api/auth/login` route as fan login. |
-| Authentication | Fan login | 200; response has `data.user.role: "user"` and `data.accessToken`. |
+| Authentication | Fan login | 200; response has `user.role` equal to user and a top-level `token`. |
 | Authentication | Invalid login credentials | 401. |
 | Authentication | Invalid registration payload | 400 from Zod validation. |
 | Authentication | Get current user with fan token | 200 and the response user is the logged-in user. |
@@ -153,7 +169,7 @@ in Postman. Set local variables only. Postman scripts write collection variables
 remove conflicting overrides. Use two separate registered fans. Put a fresh access token
 for the other fan in secondUserToken. Never share exported credentials or tokens.
 
-1. Run Normal user login for the first fan. Verify userToken matches data.accessToken.
+1. Run Normal user login for the first fan. Verify userToken matches token.
 2. Set SIMULATION_INTERVAL_MS=10000 before starting the API. In the existing admin
    Create match request set scheduledAt several minutes in the future and enable simulation.
    Set matchId from data.match._id. Check teamAId is one of the selected teams.

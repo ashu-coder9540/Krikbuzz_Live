@@ -1,3 +1,4 @@
+import engagementRouter from './routes/engagement.routes.js'
 import cors from 'cors'
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
@@ -44,6 +45,7 @@ app.use('/api', apiRateLimiter)
 app.use('/api', healthRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/teams', teamRouter)
+app.use('/api/matches', engagementRouter)
 app.use('/api/matches', matchRouter)
 app.use('/api/predictions', predictionRouter)
 app.use('/api', leaderboardRouter)

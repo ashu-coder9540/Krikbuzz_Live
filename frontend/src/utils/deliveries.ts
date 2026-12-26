@@ -34,7 +34,9 @@ export function mergeDeliveries(history: Delivery[], incoming: Delivery[], innin
   for (const ball of [...history, ...incoming]) {
     if (ball.inningsNumber !== innings) continue
     const previous = bySequence.get(ball.sequenceNumber)
-    bySequence.set(ball.sequenceNumber, { ...previous, ...ball })
+    bySequence.set(ball.sequenceNumber, { ...previous, ...ball,
+      ...(previous?.commentarySource === 'AI' && { commentary: previous.commentary, commentarySource: 'AI' }),
+    })
   }
   return [...bySequence.values()].sort((a, b) => b.sequenceNumber - a.sequenceNumber).slice(0, pageSize)
 }

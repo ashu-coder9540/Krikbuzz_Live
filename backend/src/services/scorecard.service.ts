@@ -44,6 +44,7 @@ interface EventSnapshot
     | 'totalRuns'
     | 'isLegalDelivery'
     | 'wicket'
+    | 'commentarySource'
     | 'commentary'
     | 'createdAt'
   > {
@@ -307,6 +308,7 @@ function formatCommentaryEvent(
         : null,
     },
     commentary: event.commentary,
+    commentarySource: event.commentarySource ?? 'fallback',
   }
 }
 
@@ -350,7 +352,7 @@ export function buildAdvancedInningsStatistics(
     overs: number
   }> = []
   const battingOrder = innings.battingOrder.map(String)
-  let pair: Array<string | null> = [
+  const pair: Array<string | null> = [
     battingOrder[0] ?? null,
     battingOrder[1] ?? null,
   ]
@@ -654,7 +656,7 @@ export class ScorecardService {
       sequenceNumber: { $lte: snapshot.match.lastEventSequence },
     })
       .select(
-        '_id sequenceNumber inningsNumber overNumber ballNumber batterId bowlerId runsOffBat extras totalRuns isLegalDelivery wicket commentary createdAt',
+        '_id sequenceNumber inningsNumber overNumber ballNumber batterId bowlerId runsOffBat extras totalRuns isLegalDelivery wicket commentary commentarySource createdAt',
       )
       .sort({ sequenceNumber: 1 })
       .lean<EventSnapshot[]>()

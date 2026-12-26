@@ -11,6 +11,13 @@ export function latestDemo() {
   return Match.findOne({ demoCycle: { $exists: true } }).sort({ demoCycle: -1 })
 }
 
+// Async enrichment and moderation may finish after the alias moves.
+export async function viewerRooms(id: string, demo: boolean) {
+  const rooms = ['match:' + id]
+  if (demo && String((await latestDemo().select('_id').lean())?._id) === id) rooms.push('match:demo')
+  return rooms
+}
+
 async function squad(code: string) {
   const seed = cricketSeedData.find(item => item.shortName === code)!
   const { players, ...fields } = seed

@@ -357,7 +357,7 @@ Requirements:
 - Inappropriate content moderation.
 - Safe rendering of user-generated content.
 
-M5 is mandatory and pending. Limit fans to five messages per ten seconds.
+M5 is implemented for one backend process. Limit fans to five messages per ten seconds.
 Reject AI-flagged abuse with HTTP 422. Never publish a message if moderation
 is unavailable.
 
@@ -373,8 +373,7 @@ Acceptance criteria:
 
 Use the [shared backend Gemini service](ai-integration-design.md).
 Revised Step 5 implements only its configuration, typed generation,
-resource limits, validation and failure policies. The following features
-remain separate work.
+resource limits, validation and failure policies. Revised Steps 6-10 connect the features below.
 
 #### M6(a) - Mandatory AI Commentary
 
@@ -605,9 +604,7 @@ maintained leaderboard projection.
 
 IMPORTANT:
 
-The following endpoints are proposed placeholders.
-Replace them with the exact challenge API contracts
-where specified.
+See the [REST reference](api.md) for exact request bodies, envelopes and access rules.
 
 ### Health
 
@@ -615,6 +612,7 @@ GET /api/health
 
 ### Authentication
 
+POST /api/auth/signup
 POST /api/auth/register
 POST /api/auth/login
 GET /api/auth/me
@@ -626,19 +624,20 @@ GET /api/matches/:matchId
 POST /api/matches
 POST /api/matches/:matchId/start
 POST /api/matches/:matchId/pause
-POST /api/matches/:matchId/stop
+POST /api/matches/:matchId/cancel
+POST /api/matches/:matchId/simulate
 
 ### Match Events
 
 GET /api/matches/:matchId/balls
-GET /api/matches/:matchId/balls?afterSeq=10
+GET /api/matches/:matchId/balls?since=10
 GET /api/matches/:matchId/scorecard
 
 ### Predictions
 
 POST /api/matches/:matchId/predictions
-GET /api/matches/:matchId/predictions
-GET /api/matches/:matchId/predictions/me
+GET /api/matches/:matchId/prediction-opportunities
+GET /api/predictions/me
 
 ### Leaderboard
 
@@ -651,8 +650,8 @@ POST /api/matches/:matchId/chat
 
 ### Artificial Intelligence
 
-GET /api/matches/:matchId/ai/summary
-POST /api/matches/:matchId/ai/ask
+GET /api/matches/:matchId/highlights?innings=1
+POST /api/matches/:matchId/ask
 
 ### Proposed API Response Format
 
@@ -845,6 +844,7 @@ JWT_SECRET=
 JWT_EXPIRES_IN=1d
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.1-flash-lite
+AI_COMMENTARY_BATCH_MS=6000
 AI_ENABLED=false
 AI_TIMEOUT_MS=5000
 AI_MAX_CONCURRENT_REQUESTS=3

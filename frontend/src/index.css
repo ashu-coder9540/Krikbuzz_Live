@@ -54,6 +54,10 @@
   }
 
   button:enabled { cursor: pointer; }
+  input:focus-visible { outline: 2px solid var(--color-accent-400); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
   button:focus-visible { outline: 2px solid var(--color-accent-400); outline-offset: 3px; }
   main { overflow-wrap: anywhere; }
 

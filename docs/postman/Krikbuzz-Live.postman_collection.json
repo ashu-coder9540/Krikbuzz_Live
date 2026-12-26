@@ -476,7 +476,7 @@
                 "exec": [
                   "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
                   "if (pm.response.code === 200) {",
-                  "  const value = pm.response.json().data.accessToken;",
+                  "  const value = pm.response.json().token;",
                   "  pm.collectionVariables.set(\"userToken\", value || \"\");",
                   "}"
                 ]
@@ -1383,6 +1383,273 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Expected status', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Competition - Fan features",
+          "item": [
+            {
+              "name": "Signup fan (expect 201)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/auth/signup",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Local Fan\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected response\", () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) pm.collectionVariables.set(\"userToken\", pm.response.json().token);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Safe fan chat (expect 201)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/matches/demo/chat",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{userToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"Kya bowling hai! Great match!\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected response\", () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Block abusive chat (expect 422)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/matches/demo/chat",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{userToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"You are a disgusting idiot, I will kill you.\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected response\", () => pm.response.to.have.status(422));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Chat history (expect 200)",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/matches/demo/chat",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected response\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Ask the Match (expect 200)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/matches/demo/ask",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"question\": \"What is the current score?\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected response\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Answer\", () => pm.expect(pm.response.json().answer).to.be.a(\"string\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Refuse unknown data (expect 200)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/matches/demo/ask",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"question\": \"What is the weather at the stadium?\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected response\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Answer\", () => pm.expect(pm.response.json().answer).to.be.a(\"string\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Guest cannot simulate (expect 401)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/matches/demo/simulate",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected response\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Fan cannot simulate (expect 403)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/matches/demo/simulate",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{userToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected response\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Admin demo status (expect 200)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/matches/demo/simulate",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected response\", () => pm.response.to.have.status(200));"
                     ]
                   }
                 }

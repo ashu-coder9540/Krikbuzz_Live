@@ -177,6 +177,11 @@ const ballEventSchema = new Schema<BallEventData, BallEventModel>(
       required: true,
       default: () => ({ isWicket: false }),
     },
+    commentarySource: { type: String, enum: ['AI', 'fallback'] },
+    commentaryStatus: { type: String, enum: ['pending', 'done'] },
+    commentaryAt: Date,
+    commentaryLease: Date,
+    commentaryAttempts: Number,
     commentary: {
       type: String,
       trim: true,
@@ -237,6 +242,9 @@ ballEventSchema.pre('validate', function () {
 
 ballEventSchema.index({ streamId: 1, streamSequence: 1 }, {
   unique: true, partialFilterExpression: { streamId: 'demo' },
+})
+ballEventSchema.index({ commentaryStatus: 1, createdAt: 1 }, {
+  partialFilterExpression: { commentaryStatus: 'pending' },
 })
 ballEventSchema.index({ eventId: 1 }, { unique: true })
 ballEventSchema.index({ matchId: 1, sequenceNumber: 1 }, { unique: true })

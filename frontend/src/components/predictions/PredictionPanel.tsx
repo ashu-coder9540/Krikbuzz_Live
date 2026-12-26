@@ -87,7 +87,7 @@ function PickForm({ window: offer, deadline, teams, submitted, checking, sync }:
     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
       <span>{bucket ? 'Innings ' + offer.innings + ' / Over ' + offer.over : winner ? 'Closes ' + new Date(offer.closesAt).toLocaleString() :
         'Innings ' + offer.inningsNumber + ' · Delivery #' + offer.targetSequence}</span>
-      {bucket ? <span className="text-amber-300">Adjacent +{offer.adjacentPoints} pts</span> : <span role="timer" className={'flex items-center gap-1 font-bold tabular-nums ' +
+      {bucket ? <span className="text-amber-300"><span>Adjacent +{offer.adjacentPoints} pts</span> / Miss 0</span> : <span role="timer" className={'flex items-center gap-1 font-bold tabular-nums ' +
         (clock.urgent ? 'text-amber-300' : 'text-accent-400')}>
         <Clock3 size={14} aria-hidden />{clock.expired || locked ? 'Locked' : clock.time}
       </span>}

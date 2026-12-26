@@ -6,6 +6,7 @@ export const failurePolicies = {
   commentary: 'DETERMINISTIC_BALL_TEXT',
   ask: 'VERIFIED_DATA_OR_UNAVAILABLE',
   moderation: 'BLOCK_PUBLICATION',
+  summary: 'VERIFIED_HIGHLIGHTS',
   smoke: 'FAIL_CHECK',
 } as const
 
@@ -15,7 +16,7 @@ type Failure = ProviderFailure | 'DISABLED' | 'CONFIGURATION' | 'BUSY' | 'TIMEOU
 export type AiResult<T> = { ok: true; value: T } | { ok: false; error: Failure }
 
 const requestSchema = z.object({
-  feature: z.enum(['commentary', 'ask', 'moderation', 'smoke']),
+  feature: z.enum(['commentary', 'ask', 'moderation', 'summary', 'smoke']),
   prompt: z.string().trim().min(1).max(12000),
   systemInstruction: z.string().max(2000).optional(),
   maxOutputTokens: z.number().int().min(1).max(2048).default(512),

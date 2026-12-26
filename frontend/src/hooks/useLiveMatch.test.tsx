@@ -418,7 +418,7 @@ describe('socket identity changes', () => {
     try {
       for (const account of [id, other]) {
         const user = { id: account, role: 'user', name: 'Fan' }
-        post.mockResolvedValueOnce({ data: { data: { user, accessToken: 'fixture-' + account } } })
+        post.mockResolvedValueOnce({ data: { user, token: 'fixture-' + account } })
         await act(async () => result.current.auth.login({ email: 'fan@example.com', password: 'fixture' }))
         expect(credentials()).toEqual({ token: 'fixture-' + account })
         expect(result.current.room.subscriptionStatus).toBe('subscribed')

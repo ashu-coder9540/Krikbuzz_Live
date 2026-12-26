@@ -1,7 +1,8 @@
 # Shared Gemini service
 
-Revised Step 5 provides backend infrastructure only. No public generation
-endpoint, ball consumer, chat route or question-answering UI is enabled.
+Steps 6-10 use the shared backend client for per-delivery commentary,
+grounded questions, moderation and optional highlights. There is no arbitrary
+prompt endpoint or model access to database tools.
 
 ## Developer setup
 
@@ -18,6 +19,7 @@ settings but does not open a database connection.
 | AI_ENABLED | false | Explicit true enables generation |
 | GEMINI_API_KEY | unset | Required only for enabled AI |
 | GEMINI_MODEL | gemini-3.1-flash-lite | Configurable Gemini model ID |
+| AI_COMMENTARY_BATCH_MS | 6000 | 250 to 30000 ms between worker batches |
 | AI_TIMEOUT_MS | 5000 | 100 to 60000 ms including waiting and retries |
 | AI_MAX_CONCURRENT_REQUESTS | 3 | 1 to 20 in-flight jobs per process |
 
@@ -41,7 +43,7 @@ access on INVALID_CREDENTIALS. Never paste API keys into issue reports.
 
 Import generateText or generateStructured from
 [ai.service.ts](../backend/src/services/ai/ai.service.ts). Pass a feature
-(commentary, ask or moderation), prompt and optionally systemInstruction,
+(commentary, ask, moderation or summary), prompt and optionally systemInstruction,
 maxOutputTokens, temperature and an AbortSignal. Structured calls also
 take a server-defined Zod schema. Use strict objects with bounded fields
 that can be converted to JSON Schema. The SDK receives the schema and
@@ -73,7 +75,56 @@ Logs include feature, model, elapsed milliseconds, success, category and
 total tokens when supplied. Prompts, generated content, credentials and
 provider exceptions stay out of application logs.
 
-## Feature policies for later steps
+## Implemented workflows
+
+### Commentary
+
+The [persistence service](../backend/src/services/match-persistence.service.ts) stores immediate
+engine text, source fallback and pending status on the BallEvent inserted
+in the score transaction. Disabled AI leaves a completed fallback. After
+commit the publisher signals [the worker](../backend/src/services/ai/commentary.ts) without awaiting it. An indexed
+scan on startup and subsequent timers also recovers missed notifications.
+One batch runs at a time. Up to eight pending rows are claimed with
+conditional leases. At most two claims can initiate generation per row
+after a crash. A crash after provider acceptance can cause a repeated
+provider call. Only a matching lease may commit the final text once.
+
+Gemini receives only each delivery's ID and verified ball facts. It composes
+a short line under a restricted grammar. The validator matches one ID per
+row, the exact outcome label and run total plus neutral phrases. Missing,
+duplicate or unsupported lines keep the factual text. This trades variety
+for grounding. Socket.IO patches a row after saving. Native replay reads
+the persisted text. Score fields never change during enrichment.
+
+A 2500 ms interval produces about 34560 deliveries per day. Batching
+reduces provider calls but one continuous match can still exhaust free
+quota. With a six-second timer there are at most about 14400 batch starts
+per day per process before provider retries, plus interactive requests.
+Actual account limits were not inspected. The default three slots allow
+two interactive jobs alongside one commentary request. Multiple busy
+matches can accumulate database backlog. Monitor pending age, quotas and
+storage. No distributed queue or quota manager is installed.
+
+### Ask, chat and highlights
+
+[Ask](../backend/src/services/ai/ask.ts) maps common questions to twelve
+allowlisted intents. A physical scorecard revision supplies all figures.
+Last over uses six legal balls plus extras bounded by that version's
+committed cursor. The model selects between server-verified statements.
+Other output is discarded. On a version change during generation the
+server recomputes from a fresh card. The 256-entry cache includes physical
+ID, version, sequence and intent. Unsupported language or facts receive a
+refusal. This is a restricted cricket assistant.
+
+[Chat](../backend/src/services/chat.service.ts) moderates only submitted
+text. Block markup and obvious overrides locally, then require an affirmative
+safe classification with a valid reason from Gemini. English, Hindi and
+Hinglish are requested. AI classifiers can make mistakes. Outages and
+malformed output prevent publication. [Highlights](../backend/src/services/ai/highlights.ts)
+accept three distinct indexes into completed-innings facts. The server
+renders facts, with verified fallback and a bounded 128-entry selection cache.
+
+## Failure policies
 
 The simulator, transaction callbacks, settlement worker and both socket
 broadcasters do not invoke or await AI. Future features must preserve this
@@ -86,10 +137,9 @@ boundary. Reuse committed event IDs and sequence numbers for correlation.
 | M5 moderation | Block publication if screening fails. Confirmed abuse must return HTTP 422. |
 | G2 innings summary | Optional future feature. |
 
-These are policies for future consumers. Enabling the shared service does
-not activate those features.
+Use the [validation report](final-validation-report.md) for current evidence.
 
-## Verification
+## Foundation verification (historical Step 5)
 
 Use the [isolated backend test configuration](../README.md#isolated-test-setup).
 Run `npx --no-install vitest run src/services/ai/ai.service.test.ts` for the

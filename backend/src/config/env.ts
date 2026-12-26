@@ -23,6 +23,7 @@ const mongoUriSchema = z
 const aiSchema = z.object({
   AI_ENABLED: z.enum(['true', 'false']).default('false').transform(v => v === 'true'),
   GEMINI_MODEL: z.string().trim().max(80).regex(/^gemini-[a-z0-9.-]+$/).default('gemini-3.1-flash-lite'),
+  AI_COMMENTARY_BATCH_MS: z.coerce.number().int().min(250).max(30000).default(6000),
   AI_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(5000),
   AI_MAX_CONCURRENT_REQUESTS: z.coerce.number().int().min(1).max(20).default(3),
 })

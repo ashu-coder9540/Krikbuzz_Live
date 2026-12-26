@@ -41,7 +41,7 @@ async function account(role: 'admin' | 'user') {
   })
   users.push(user._id)
   const login = await request(app).post('/api/auth/login').send({ email: user.email, password }).expect(200)
-  return 'Bearer ' + login.body.data.accessToken
+  return 'Bearer ' + login.body.token
 }
 
 const list = () => request(app).get('/api/matches/' + matchId + '/prediction-opportunities').expect(200)

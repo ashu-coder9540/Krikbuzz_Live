@@ -134,9 +134,18 @@ export type MatchEvent = {
   [K in keyof Broadcasts]: { type: K; payload: Broadcasts[K] }
 }[keyof Broadcasts]
 
+export interface ChatMessage {
+  id: string; matchId: string; cycleId: string; name: string; text: string; createdAt: string
+}
+export interface CommentaryUpdate {
+  cycleId: string; sequenceNumber: number; commentary: string; commentarySource: 'AI' | 'fallback'
+}
+
 type ServerEvents = {
   [K in keyof Broadcasts]: (payload: Broadcasts[K]) => void
 } & {
+  'match:chat:message': (message: ChatMessage) => void
+  'match:commentary:update': (update: CommentaryUpdate) => void
   'demo:cycle': (event: { matchId: string; cycle: number; streamSequence: number }) => void
   'prediction:evaluated': (payload: Evaluation) => void
   'prediction:points:updated': (payload: PointsUpdate) => void
