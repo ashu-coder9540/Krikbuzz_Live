@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useMatch, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../hooks/useAuth'
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react'
 import { useMatches } from '../hooks/useMatches'
 import { active } from '../utils/matchPresentation'
@@ -66,6 +67,8 @@ function Results({ filter, page, go }: { filter: Filter; page: number; go: (n: n
 }
 
 export default function HomePage() {
+  const { user } = useAuth()
+  const isHome = useMatch('/')
   const [params, setParams] = useSearchParams()
   const filter = options.find(value => value === params.get('filter')) ?? 'All'
   const requested = Number(params.get('page'))
@@ -73,7 +76,14 @@ export default function HomePage() {
   return <main className="match-shell">
     <SimulationBar />
     <div className="flex flex-wrap items-center justify-between gap-5">
-      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Match centre</h1>
+      <div className="min-w-0">
+        {isHome && user && (
+          <p className="mb-1 text-base font-semibold text-accent-400 [overflow-wrap:anywhere] sm:text-lg">
+            Welcome, {user.name}! <span aria-hidden="true">👋</span>
+          </p>
+        )}
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Match centre</h1>
+      </div>
       <div role="group" aria-label="Filter matches" className="flex max-w-full flex-wrap rounded-xl border border-white/10 bg-navy-900 p-1">
         {options.map(option => <button key={option} aria-pressed={option === filter}
           className="min-h-11 rounded-lg px-2 text-xs font-semibold text-slate-300 hover:text-white aria-pressed:bg-accent-400 aria-pressed:text-navy-950 sm:px-5 sm:text-sm"

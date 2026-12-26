@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import AdminRoute from './components/AdminRoute'
 import GuestRoute from './components/GuestRoute'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -11,7 +11,6 @@ import LiveMatchTestPage from './pages/LiveMatchTestPage'
 import AdminPage from './pages/AdminPage'
 import Login from './pages/Login'
 import NotFoundPage from './pages/NotFoundPage'
-import Profile from './pages/Profile'
 import Register from './pages/Register'
 
 function App() {
@@ -19,6 +18,7 @@ function App() {
     <Routes>
       <Route element={<MainLayout />}>
         <Route index element={<HomePage />} />
+        <Route path="profile" element={<Navigate to="/" replace />} />
         <Route path="leaderboard" element={<main className="match-shell"><Leaderboard /></main>} />
         <Route path="matches" element={<HomePage />} />
         <Route path="matches/:matchId" element={<MatchDetailsPage />} />
@@ -29,7 +29,6 @@ function App() {
         </Route>
         <Route element={<ProtectedRoute />}>
           <Route path="my-predictions" element={<MyPredictions />} />
-          <Route path="profile" element={<Profile />} />
           <Route element={<AdminRoute />}>
             <Route path="admin" element={<AdminPage />} />
           </Route>

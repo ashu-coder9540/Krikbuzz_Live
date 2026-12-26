@@ -19,7 +19,7 @@ import type { Delivery } from '../types/scorecard.types'
 import GuestRoute from '../components/GuestRoute'
 import MyPredictions from './MyPredictions'
 
-it.each(['/matches/demo', '/matches/' + 'a'.repeat(24), '/my-predictions', '//outside.invalid'])(
+it.each(['/matches/demo', '/matches/' + 'a'.repeat(24), '/my-predictions', '/admin', '/profile', '//outside.invalid', undefined])(
   'restores an approved destination after the login guard changes identity (%s)', async path => {
     const router = (user: User | null) => <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: { pathname: path } } }]}>
       <AuthContext.Provider value={{ user, isLoading: false, isAuthenticated: !!user, login: vi.fn(), register: vi.fn(), logout: vi.fn() }}>
@@ -27,15 +27,16 @@ it.each(['/matches/demo', '/matches/' + 'a'.repeat(24), '/my-predictions', '//ou
           <Route element={<GuestRoute />}><Route path="/login" element={<p>Login form</p>} /></Route>
           <Route path="/matches/:matchId" element={<p>Match destination</p>} />
           <Route path="/my-predictions" element={<p>History destination</p>} />
-          <Route path="/profile" element={<p>Profile destination</p>} />
+          <Route path="/admin" element={<p>Admin destination</p>} />
+          <Route path="/" element={<p>Home destination</p>} />
         </Routes>
       </AuthContext.Provider>
     </MemoryRouter>
     const view = render(router(null))
     expect(screen.getByText('Login form')).toBeTruthy()
     view.rerender(router(fan))
-    await screen.findByText(path.startsWith('/matches/') ? 'Match destination' :
-      path === '/my-predictions' ? 'History destination' : 'Profile destination')
+    await screen.findByText(path?.startsWith('/matches/') ? 'Match destination' :
+      path === '/my-predictions' ? 'History destination' : path === '/admin' ? 'Admin destination' : 'Home destination')
   },
 )
 

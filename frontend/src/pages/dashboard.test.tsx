@@ -9,6 +9,9 @@ import type { MatchStatus } from '../types/socket.types'
 import { RecentDeliveries } from '../components/matches/RecentDeliveries'
 import { TeamBadge } from '../components/matches/MatchUI'
 import HomePage from './HomePage'
+import { AuthProvider } from '../context/AuthContext'
+import { tokenStorage } from '../utils/tokenStorage'
+import App from '../App'
 import MatchDetailsPage from './MatchDetailsPage'
 
 const state = vi.hoisted(() => ({ status: 'connected', rooms: new Set<string>(),
@@ -40,7 +43,7 @@ const listing = (items: Match[]) => ({ data: { data: {
 } } })
 function open(path = '/') {
   render(<MemoryRouter initialEntries={[path]}><Routes>
-    <Route path="/" element={<HomePage />} />
+    <Route path="/" element={<AuthProvider><HomePage /></AuthProvider>} />
     <Route path="/matches/:matchId" element={<MatchDetailsPage />} />
   </Routes></MemoryRouter>)
 }
@@ -51,6 +54,56 @@ beforeEach(() => {
   get.mockResolvedValue(listing([fixture()]))
 })
 afterEach(cleanup)
+
+it('welcomes a fan at home after login and session restoration, then clears the greeting on logout', async () => {
+  const user = { id, name: 'Asha Rao', role: 'user', email: 'asha@example.test' }
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { token: 'test-session', user } })
+  const visit = (path: string) => render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /></AuthProvider></MemoryRouter>)
+  try {
+    const login = visit('/login')
+    const submit = await screen.findByRole('button', { name: 'Sign in' })
+    fireEvent.change(login.container.querySelector('[name=email]')!, { target: { value: user.email } })
+    fireEvent.change(login.container.querySelector('[name=password]')!, { target: { value: 'test-only' } })
+    fireEvent.click(submit)
+    await screen.findByText(/Welcome, Asha Rao!/)
+    expect(tokenStorage.get()).toBe('test-session')
+    login.unmount()
+
+    get.mockImplementation(async url => url === '/auth/me' ? { data: { data: { user } } } : listing([]))
+    visit('/profile')
+    await screen.findByText(/Welcome, Asha Rao!/)
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }))
+    expect(screen.queryByText(/Profile/)).toBeNull()
+    fireEvent.click(screen.getAllByRole('link', { name: 'Matches' })[1])
+    expect(screen.getByRole('button', { name: 'Open navigation menu' })).toBeTruthy()
+    expect(screen.queryByText(/Welcome,/)).toBeNull()
+    const logo = screen.getByRole('link', { name: 'Krikbuzz Live Home' })
+    expect(logo.textContent).toBe('Krikbuzz Live')
+    expect(logo.querySelector('img')?.getAttribute('src')).toBe('/cricket.svg')
+    fireEvent.click(logo)
+    await screen.findByText(/Welcome, Asha Rao!/)
+    fireEvent.click(screen.getByRole('button', { name: 'Logout' }))
+    expect(screen.queryByText(/Welcome,/)).toBeNull()
+    expect(tokenStorage.get()).toBeNull()
+  } finally {
+    post.mockRestore()
+    tokenStorage.clear()
+  }
+})
+
+it.each(['user', 'admin'])('keeps the admin route restricted when restoring a %s session', async role => {
+  const user = { id, role, name: 'Test account' }
+  tokenStorage.set('test-session')
+  try {
+    get.mockImplementation(async url => url === '/auth/me' ? { data: { data: { user } } } : listing([]))
+    render(<MemoryRouter initialEntries={['/admin']}><AuthProvider><App /></AuthProvider></MemoryRouter>)
+    await screen.findByRole('heading', { name: role === 'admin' ? 'Admin access verified' : 'Match centre' })
+    expect(!!screen.queryByRole('link', { name: 'Admin' })).toBe(role === 'admin')
+  } finally {
+    tokenStorage.clear()
+  }
+})
 
 it('opens the stable demo and switches rooms on rollover', async () => {
   const match = { ...fixture(), publicId: 'demo' as const, demoCycle: 1 }

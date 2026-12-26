@@ -1,7 +1,7 @@
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import axios from 'axios'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import type { ApiErrorResponse } from '../types/auth.types'
 
@@ -21,7 +21,6 @@ function getErrorMessage(error: unknown): string {
 
 function Register() {
   const { register } = useAuth()
-  const navigate = useNavigate()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -57,7 +56,6 @@ function Register() {
     setIsSubmitting(true)
     try {
       await register({ name: name.trim(), email: email.trim(), password })
-      navigate('/profile', { replace: true })
     } catch (error) {
       setErrorMessage(getErrorMessage(error))
     } finally {
