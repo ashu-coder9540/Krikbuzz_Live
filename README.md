@@ -1,7 +1,12 @@
-
 # 🏏 Krikbuzz Live
 
-### A Real-Time Cricket Match Centre with AI
+**India AI Open 2026 | Completed and deployed**
+
+[**Open Krikbuzz Live**](https://krikbuzz-live-kappa-snowy.vercel.app/) &nbsp; | &nbsp; [Watch the simulated T20](https://krikbuzz-live-kappa-snowy.vercel.app/matches/demo) &nbsp; | &nbsp; [View the leaderboard](https://krikbuzz-live-kappa-snowy.vercel.app/leaderboard)
+
+Krikbuzz Live lets fans follow a simulated T20, predict the next over and
+ask questions about the match as it unfolds. A custom cricket engine keeps
+the demo running between matches without an external cricket data feed.
 
 ![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
@@ -11,145 +16,35 @@
 ![Socket.IO](https://img.shields.io/badge/Socket.IO-010101?style=for-the-badge&logo=socketdotio&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini_AI-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
-![Status](https://img.shields.io/badge/Status-In_Development-orange?style=for-the-badge)
+![Status](https://img.shields.io/badge/Status-Deployed-brightgreen?style=for-the-badge)
 
-## 📌 Overview
+## Try the live demo
 
-Krikbuzz Live is a real-time cricket match centre with live scores,
-ball-by-ball commentary, match statistics, virtual-point predictions
-and leaderboards. Guests can follow matches and rankings. Signed-in
-fans can submit predictions and track their results. Fans can also follow moderated chat, ask about the scorecard and see
-verified Gemini commentary. See the [validation report](docs/final-validation-report.md)
-for test evidence, remaining risks and the competition walkthrough.
+1. **Watch as a guest.** Open [the demo match](https://krikbuzz-live-kappa-snowy.vercel.app/matches/demo).
+   Follow the score, commentary and batting and bowling figures as each delivery arrives.
+2. **Ask the Match.** Try "Who is the top scorer?" or "What is the current score?"
+   Answers use stored match data. Unsupported questions get an explicit refusal.
+3. **Predict the next over.** [Register](https://krikbuzz-live-kappa-snowy.vercel.app/register) or [sign in](https://krikbuzz-live-kappa-snowy.vercel.app/login)
+   as a fan. Pick **0-5**, **6-10** or **11+** runs before the first delivery attempt.
+   An exact pick earns **10** virtual points, an adjacent pick **3**, and a miss **0**.
+4. **Check your result.** After six legal deliveries, open [My predictions](https://krikbuzz-live-kappa-snowy.vercel.app/my-predictions)
+   to see the runs and points. Match standings cover the current demo cycle.
+   The [global leaderboard](https://krikbuzz-live-kappa-snowy.vercel.app/leaderboard) also counts match-winner and next-ball picks.
+5. **Join the conversation.** Signed-in fans can post in the match chat.
+   Messages are checked before publication and stored for returning viewers.
 
-## 🎯 Problem Statement
+## How the live match works
 
-Traditional cricket score platforms primarily focus on
-displaying match scores and commentary.
+| Feature | Implementation |
+| --- | --- |
+| Always-live demo | The public ID `demo` follows successive T20 matches. The simulator targets one delivery every 2.5 seconds and resumes from committed state after a restart. |
+| Reliable live scores | MongoDB stores each ball with its sequence number. Socket.IO updates the dashboard. Native WebSocket clients can replay missed balls in order at `/ws?matchId=demo&since=0`. |
+| AI commentary | Gemini processes committed deliveries asynchronously. Factual fallback commentary keeps the feed available during provider failures. |
+| Grounded answers | The server computes supported statistics from the scorecard and stored deliveries. Gemini cannot alter scores or award points. |
+| Fair predictions | Server-side locks enforce one pick per fan per over. Atomic settlement and a unique ledger entry prevent duplicate awards. |
+| Moderated chat | Fans can send up to five messages per ten seconds. Messages stay unpublished if moderation is unavailable. |
 
-Krikbuzz Live aims to enhance the cricket viewing
-experience by combining real-time match information
-with interactive fan engagement and AI-powered insights.
-
-The application is designed to maintain consistent
-match state across multiple connected users while
-providing reliable event processing and secure
-prediction handling.
-
-## 🚧 Project Status
-
-Day 3 integration testing covers the public match centre. Express and
-Socket.IO share an HTTP server. Admin REST requests control the simulator.
-MongoDB commits the match and delivery together before the broadcaster
-sends updates to a match room. React shares one socket across viewers
-in a tab and recovers from persisted REST history after gaps.
-
-Guests can watch live matches. Signed-in viewers use the same access
-token for REST and Socket.IO. See [the roadmap](docs/roadmap.md) for
-remaining work. Day 4 Step 1 documents the
-[prediction system architecture](docs/prediction-system-design.md).
-Day 4 Step 2 adds the [prediction database models](docs/prediction-system-design.md#6-implemented-database-schemas)
-and versioned virtual rewards. The MVP prioritizes match winner and
-next-ball picks. Day 4 Step 3 adds [prediction REST APIs](docs/api.md#prediction-apis)
-for public windows, fan submissions, private history and ledger summaries.
-Day 4 Step 4 adds [automatic settlement](docs/prediction-system-design.md#10-event-evaluation-workflow).
-The backend reads committed results, grades pending picks and writes one virtual
-points entry per pick. It checks unfinished work on startup and every five seconds.
-[Private notifications](docs/socket-api.md#private-prediction-events) follow commit.
-Day 4 Step 5 adds [public global and match leaderboards](docs/api.md#leaderboard-apis)
-and authenticated personal ranks. Tied points share a rank. The API computes
-totals from the points ledger and statistics from predictions. Listen for
-[leaderboard updates](docs/socket-api.md#leaderboard-updates) and refetch the
-visible page after settlement. This requires MongoDB 5.0+ on a replica set.
-
-Run `npm test` in `backend` with the isolated seeded replica set. The leaderboard
-suite uses a separate, generated test database on that test server to isolate
-global totals. See [collection testing](docs/thunder-client/README.md#leaderboard-apis).
-Day 4 Step 6 adds [prediction panels, history and leaderboards](#predictions-and-rankings).
-Day 4 Step 8 verifies the [full prediction workflow](#day-4-verification). The [Gemini backend foundation](docs/ai-integration-design.md) is ready.
-Open [Watch Live](http://localhost:5173/matches/demo) for predictions,
-rankings, commentary, Fan chat and Ask the Match. Chat posts require a fan
-account and working moderation. Guests can read chat and ask questions.
-Scorecard offers three on-demand highlights for completed innings.
-
-Use a replica set for match creation and simulation. Set `SIMULATION_INTERVAL_MS=10000`
-for seven-second next-ball windows. Existing faster overrides skip these windows.
-See [local prediction QA](docs/thunder-client/README.md#prediction-apis).
-
-## ✨ Planned Features
-
-### 🏏 Live Cricket Match Centre
-
-- Real-time cricket scores.
-- Ball-by-ball commentary.
-- Cricket match simulation.
-- Batting and bowling scorecards.
-- Current and required run rates.
-- Match history and statistics.
-- Automatic match state updates.
-
-### ⚡ Real-Time Communication
-
-- Socket.IO-based communication.
-- Match-specific rooms.
-- Live event broadcasting.
-- Automatic reconnection.
-- Missed-event recovery.
-- Duplicate event prevention.
-- Multiple concurrent client support.
-
-### 🎯 Prediction System
-
-- Match-event predictions.
-- Prediction countdown timers.
-- Server-side prediction locking.
-- Automatic prediction settlement.
-- Points calculation.
-- Duplicate prediction prevention.
-- Prediction history.
-
-### 🏆 Leaderboard
-
-- Real-time user rankings.
-- Total prediction points.
-- Correct prediction statistics.
-- Match-specific leaderboards.
-
-### 💬 Live Fan Chat
-
-- Match-specific chat rooms.
-- Real-time messaging.
-- Persistent chat history.
-- Message validation.
-- Rate limiting.
-- Content moderation.
-
-### 🤖 AI-Powered Insights
-
-- AI-generated cricket commentary.
-- Verified completed-innings highlights.
-- Match-related question answering.
-- Context-aware AI responses.
-- Grounded match statistics.
-- AI failure handling and fallback responses.
-
-### 🔐 Authentication and Security
-
-- User registration and login.
-- JWT authentication.
-- Password hashing using bcrypt.
-- Role-based access control.
-- Protected API routes.
-- Server-side input validation.
-- Secure environment variable management.
-
-### 📱 User Experience
-
-- Responsive desktop and mobile layouts.
-- Professional cricket dashboard.
-- Loading and error states.
-- Live connection indicators.
-- Accessible user interface.
+[Competition requirements](docs/requirements.md) | [Validation report](docs/final-validation-report.md) | [API reference](docs/api.md) | [AI design](docs/ai-integration-design.md)
 
 ## 🛠️ Technology Stack
 
@@ -159,19 +54,19 @@ See [local prediction QA](docs/thunder-client/README.md#prediction-apis).
 | Styling | Tailwind CSS |
 | Backend | Node.js, Express.js, TypeScript |
 | Database | MongoDB Atlas, Mongoose |
-| Real-Time | Socket.IO |
+| Real-Time | Socket.IO, native WebSocket |
 | Authentication | JWT, bcrypt |
 | Validation | Zod |
 | Artificial Intelligence | Gemini API |
 | Data Visualization | Recharts |
 | Icons | Lucide React |
-| Testing | Vitest/Jest, Supertest, Postman |
+| Testing | Vitest, React Testing Library, Supertest, Postman |
 | Frontend Deployment | Vercel |
-| Backend Deployment | Render/Railway |
+| Backend Deployment | Railway |
 | Version Control | Git, GitHub |
 | Development Tools | VS Code, GitHub Copilot |
 
-## 🏗️ Proposed System Architecture
+## 🏗️ System Architecture
 
 ```mermaid
 flowchart TD
@@ -212,7 +107,7 @@ broadcast to connected clients through Socket.IO.
 AI-generated insights are based on actual match data
 rather than independently generated cricket statistics.
 
-## 📂 Planned Project Structure
+## 📂 Project Structure
 
 ```text
 krikbuzz-live/
@@ -254,7 +149,7 @@ krikbuzz-live/
 │   │   ├── utils/
 │   │   ├── app.ts
 │   │   └── server.ts
-│   ├── tests/
+│   ├── load/
 │   ├── .env.example
 │   └── package.json
 │
@@ -262,7 +157,7 @@ krikbuzz-live/
 └── README.md
 ```
 
-## 🗄️ Proposed Database Collections
+## 🗄️ Database Collections
 
 | Collection | Description |
 |------------|-------------|
@@ -275,12 +170,10 @@ krikbuzz-live/
 | Prediction | One selection per user and opportunity, with the final grade |
 | PointsLedger | One entry per settled prediction, including zero-point outcomes |
 | ChatMessage | Approved messages scoped to a physical match |
-| AISummaries | AI-generated match summaries |
 
 ## 🚀 Getting Started
 
-The following setup instructions are planned and will
-be verified after project initialization.
+Use the steps below to run a local copy. The [hosted demo](https://krikbuzz-live-kappa-snowy.vercel.app/matches/demo) requires no local setup.
 
 ### Prerequisites
 
@@ -304,8 +197,7 @@ npm ci
 ```
 
 Copy `backend/.env.example` to `backend/.env` and replace placeholders.
-Generate a private JWT secret of at least 32 characters. Leave optional
-keys unset. Keep local credentials out of Git and browser settings.
+Generate a private JWT secret of at least 32 characters. Remove unused blank database and admin settings from the copied file. Keep local credentials out of Git and browser settings.
 
 ```env
 PORT=5000
@@ -778,7 +670,7 @@ in `frontend`. For the backend suite, configure a separate seeded
 
 ## 🔒 Security
 
-The project is designed to implement:
+The application uses the following safeguards.
 
 - Secure password hashing.
 - JWT-based authentication.
@@ -802,30 +694,25 @@ HttpOnly, Secure, SameSite cookies for production auth.
 
 ## 🧪 Testing
 
-### Day 4 verification
+### Local release checks
 
-On 26 December 2026 the isolated backend run passed 216 tests. The separate
-integration (9) and Socket.IO (29) runs repeat subsets of that total. Frontend
-passed 92 tests. Both full suites had zero failures and zero skips. Both
-typechecks, both production builds and frontend lint passed. Backend has no
-lint script. Running the frontend ESLint configuration against backend/src
-reported 15 existing findings in ball-event.model, scorecard.service,
-ball-generator and socket-server.test (unused symbols, prefer-const and explicit any).
+The pre-deployment rerun passed **376 tests** with zero failures or skips.
+This includes 266 backend tests, 109 frontend tests and one separate native
+WebSocket load test. Both TypeScript checks, both production builds and
+frontend ESLint passed. The [original validation report](docs/final-validation-report.md)
+records the earlier baseline before the additional frontend checks.
 
-For a browser check, use the [collection workflow](docs/thunder-client/README.md#prediction-apis)
-on a disposable server. Sign in as a fan, open a scheduled match, submit a winner,
-then start as admin in another session. Select a next-ball option. Disconnect
-and reconnect before the delivery. Check that the timer locks, commentary
-advances, the owner receives the result and the Rankings tab agrees with the
-match board. Compare /my-predictions and /leaderboard with personal REST totals.
-Test a hard navigation after login and browser Back with a single active socket.
+| Local WebSocket test | Observed result |
+| --- | ---: |
+| Concurrent viewers | 50 |
+| Deliveries received | 1,150 of 1,150 |
+| Missing or duplicate deliveries | 0 |
+| Replayed deliveries across 10 reconnecting viewers | 30 |
+| Maximum commit-to-client latency for live deliveries | 15.49 ms |
+| Longest gap between committed balls | 2.523 s |
 
-The local Chrome run used a deterministic T20 with ten wickets followed by a
-successful chase. Two correct picks earned 10 and 100 points. History, global
-and match boards showed 110 points and rank 1. Scheduled and live panels,
-match rankings, history and global rankings passed horizontal overflow checks
-at 375, 768, 1024 and 1440 CSS pixels. This was a local accelerated run,
-not a production load test or a visual review on physical devices.
+The load test ran on an isolated local replica set with mocked AI responses.
+Public network latency and provider availability can vary.
 
 ### Isolated test setup
 
@@ -843,6 +730,7 @@ npm run seed:cricket
 npm run test:integration
 npm run test:sockets
 npm test
+npm run test:ws-load
 npm run typecheck
 npm run build
 ```
@@ -870,45 +758,13 @@ tokens. See [Socket.IO testing](docs/socket-api.md#testing) for live checks.
 - Multiple concurrent clients.
 - StrictMode listener cleanup, recovery retries, match switches and late responses.
 
-## 📅 Six-Day Development Roadmap
+## Deployment
 
-| Day | Development Module | Status |
-|-----|--------------------|--------|
-| Day 1 | Project Setup and Authentication | Completed |
-| Day 2 | Cricket Match Engine and REST APIs | Completed |
-| Day 3 | Real-Time Match Centre | Completed |
-| Day 4 | Predictions and Leaderboards | Verified, including moderated chat |
-| Day 5 | AI Integration and UI Improvements | Integrated, see local validation report |
-| Day 6 | Testing, Deployment and Submission | Local QA complete. Deployment and submission pending |
-
-Detailed roadmap:
-
-[View Development Roadmap](docs/roadmap.md)
-
-Project requirements:
-
-[View Project Requirements](docs/requirements.md)
-
-## 🌐 Deployment
-
-| Service | URL |
-|---------|-----|
-| Frontend | Coming Soon |
-| Backend | Coming Soon |
-| Local simulated demo | [Watch Live](http://localhost:5173/matches/demo) |
-
-Follow the [Railway, Vercel and Atlas deployment guide](docs/deployment.md).
-Keep one simulator and use a dedicated production database. Hosted validation is pending.
-
-## 📸 Screenshots
-
-Application screenshots will be added after
-the frontend implementation is complete.
-
-## 🎥 Project Demonstration
-
-Demo video will be added after project completion,
-if required by the challenge.
+The completed project is available at [https://krikbuzz-live-kappa-snowy.vercel.app/](https://krikbuzz-live-kappa-snowy.vercel.app/).
+The frontend runs on Vercel. The [deployment guide](docs/deployment.md)
+covers the Railway backend, MongoDB Atlas, Gemini configuration and
+single-simulator rollout. See the [development roadmap](docs/roadmap.md)
+for implementation milestones.
 
 ## 🧠 Engineering Concepts
 
