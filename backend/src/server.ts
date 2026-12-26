@@ -8,7 +8,7 @@ import { PredictionOpportunity } from './models/prediction-opportunity.model.js'
 import { nativeStream } from './sockets/native-stream.js'
 import app from './app.js'
 import { connectDB } from './config/db.js'
-import { env } from './config/env.js'
+import { aiConfig, env } from './config/env.js'
 import { Match } from './models/match.model.js'
 import { BallEvent } from './models/ball-event.model.js'
 import { Team } from './models/team.model.js'
@@ -95,6 +95,7 @@ process.on('SIGTERM', () => {
 })
 
 async function startServer(): Promise<void> {
+  if (aiConfig.error) console.warn('AI unavailable', aiConfig.error)
   await connectDB()
   // Admission depends on the unique indexes even on a fresh deployment.
   try {

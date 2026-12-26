@@ -357,8 +357,9 @@ Requirements:
 - Inappropriate content moderation.
 - Safe rendering of user-generated content.
 
-Verify exact rate limits and moderation requirements
-against the original challenge.
+M5 is mandatory and pending. Limit fans to five messages per ten seconds.
+Reject AI-flagged abuse with HTTP 422. Never publish a message if moderation
+is unavailable.
 
 Acceptance criteria:
 
@@ -370,12 +371,16 @@ Acceptance criteria:
 
 ### M6 - AI-Powered Features
 
-Integrate an LLM through a backend AI service.
+Use the [shared backend Gemini service](ai-integration-design.md).
+Revised Step 5 implements only its configuration, typed generation,
+resource limits, validation and failure policies. The following features
+remain separate work.
 
-#### AI Commentary
+#### M6(a) - Mandatory AI Commentary
 
-Generate natural-language commentary from actual
-ball events and match state.
+Generate commentary for every committed ball from that delivery's
+authoritative data only. Never delay the live feed. Retain factual engine
+commentary when generation fails.
 
 Example input:
 
@@ -389,7 +394,7 @@ Example output:
 
 Kohli hits a massive six, taking India to 162/4.
 
-#### AI Match Summary
+#### G2 - Optional innings summary
 
 Generate summaries based on persisted match events.
 
@@ -402,7 +407,7 @@ Summaries may include:
 - Match momentum.
 - Important turning points.
 
-#### Ask the Match AI
+#### M6(b) - Mandatory Ask the Match AI
 
 Allow users to ask questions about the current match.
 
@@ -839,6 +844,10 @@ MONGODB_URI=
 JWT_SECRET=
 JWT_EXPIRES_IN=1d
 GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.1-flash-lite
+AI_ENABLED=false
+AI_TIMEOUT_MS=5000
+AI_MAX_CONCURRENT_REQUESTS=3
 CLIENT_URL=http://localhost:5173
 SIMULATION_INTERVAL_MS=10000
 DEMO_SIMULATION_INTERVAL_MS=2500

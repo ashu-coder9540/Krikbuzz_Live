@@ -18,8 +18,7 @@
 Krikbuzz Live is a real-time cricket match centre with live scores,
 ball-by-ball commentary, match statistics, virtual-point predictions
 and leaderboards. Guests can follow matches and rankings. Signed-in
-fans can submit predictions and track their results. Fan chat is
-deferred and AI-generated match insights are planned for Day 5.
+fans can submit predictions and track their results. Mandatory moderated fan chat and AI-generated match insights are pending.
 
 ## 🎯 Problem Statement
 
@@ -65,7 +64,8 @@ Run `npm test` in `backend` with the isolated seeded replica set. The leaderboar
 suite uses a separate, generated test database on that test server to isolate
 global totals. See [collection testing](docs/thunder-client/README.md#leaderboard-apis).
 Day 4 Step 6 adds [prediction panels, history and leaderboards](#predictions-and-rankings).
-Day 4 Step 8 verifies the [full prediction workflow](#day-4-verification). Real-time chat is deferred. Gemini is planned for Day 5.
+Day 4 Step 8 verifies the [full prediction workflow](#day-4-verification). The [Gemini backend foundation](docs/ai-integration-design.md) is ready.
+M5 moderated chat and M6 commentary and Q&A are still pending.
 
 Use a replica set for match creation and simulation. Set `SIMULATION_INTERVAL_MS=10000`
 for seven-second next-ball windows. Existing faster overrides skip these windows.
@@ -279,7 +279,7 @@ be verified after project initialization.
 
 ### Prerequisites
 
-- Node.js (verified with 22.15.0)
+- Node.js 22 or newer (verified with 22.15.0)
 - npm
 - Git
 - MongoDB replica set, local or Atlas, with transaction support
@@ -313,7 +313,18 @@ CLIENT_URL=http://localhost:5173
 SIMULATION_INTERVAL_MS=10000
 DEMO_SIMULATION_INTERVAL_MS=2500
 INNINGS_BREAK_MS=10000
+AI_ENABLED=false
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.1-flash-lite
+AI_TIMEOUT_MS=5000
+AI_MAX_CONCURRENT_REQUESTS=3
 ```
+
+Gemini is optional at startup. For a developer check, set the key and
+`AI_ENABLED=true` in backend/.env only, then run `npm run ai:smoke` from
+backend. Expect READY. This uses one real provider request and may
+consume quota. Keep credentials out of frontend variables and Git.
+See [setup, limits and isolated tests](docs/ai-integration-design.md).
 
 For local development set `MONGODB_URI` to your development database.
 Set `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` locally if you
@@ -860,7 +871,7 @@ tokens. See [Socket.IO testing](docs/socket-api.md#testing) for live checks.
 | Day 2 | Cricket Match Engine and REST APIs | Completed |
 | Day 3 | Real-Time Match Centre | Completed |
 | Day 4 | Predictions and Leaderboards | MVP verified, chat deferred |
-| Day 5 | AI Integration and UI Improvements | Pending |
+| Day 5 | AI Integration and UI Improvements | Shared backend foundation complete |
 | Day 6 | Testing, Deployment and Submission | Pending |
 
 Detailed roadmap:

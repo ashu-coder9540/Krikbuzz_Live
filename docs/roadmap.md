@@ -473,7 +473,8 @@ Chat and AI remain outside this step.
 
 ## Step 7 - Real-time chat (deferred)
 
-Optional future enhancement. No message persistence, moderation or chat UI is implemented.
+M5 is mandatory under the original competition brief. Message persistence,
+AI moderation and chat UI remain pending.
 
 ## Step 8 - Final integration testing and documentation
 
@@ -497,6 +498,17 @@ Keep private picks, user records and credentials out of these inputs. No AI inte
 
 ---
 
+## Revised Step 5 - Shared Gemini foundation
+
+- [x] Validate backend-only configuration independently of cricket startup.
+- [x] Use a single official Gemini client, bounded queue and request deadline.
+- [x] Validate structured output, categorize failures and log safe metadata.
+- [x] Add mocked tests and a developer-only READY check.
+- [ ] Implement M6(a) grounded per-ball commentary and M6(b) stored-data Q&A.
+- [ ] Implement M5 moderated chat. G2 innings summaries are optional.
+
+See [AI setup and verification](ai-integration-design.md).
+
 # Day 5 - AI Integration and UI Improvements
 
 Date: 25 December 2026
@@ -504,19 +516,19 @@ Estimated Time: 7-8 Hours
 
 ## Session 1 - AI Backend
 
-- [ ] Configure Gemini API credentials.
-- [ ] Install appropriate Gemini SDK.
-- [ ] Create reusable AI service.
+- [x] Configure Gemini API credentials.
+- [x] Install appropriate Gemini SDK.
+- [x] Create reusable AI service.
 - [ ] Create structured match context builder.
 - [ ] Implement AI commentary.
-- [ ] Implement AI match summaries.
+- [ ] Implement optional G2 innings summaries.
 - [ ] Implement Ask Match AI.
-- [ ] Implement AI request validation.
+- [x] Implement AI request validation.
 - [ ] Implement grounding instructions.
-- [ ] Implement request timeouts.
+- [x] Implement request timeouts.
 - [ ] Implement caching.
 - [ ] Implement fallback responses.
-- [ ] Prevent AI failures from blocking live scoring.
+- [x] Keep shared AI operations outside live scoring.
 
 ## Session 2 - AI Frontend
 
@@ -549,8 +561,8 @@ Estimated Time: 7-8 Hours
 - [ ] Test AI match summaries.
 - [ ] Test match-related AI questions.
 - [ ] Test missing match data.
-- [ ] Test AI service timeout.
-- [ ] Test AI service failure.
+- [x] Test AI service timeout.
+- [x] Test AI service failure.
 - [ ] Verify API keys are backend-only.
 - [ ] Test responsive layouts.
 - [ ] Run production builds.
@@ -731,7 +743,7 @@ Do not merge broken code into the main branch.
 - Event persistence.
 - Reconnection and recovery.
 - Predictions and leaderboard.
-- Fan chat (deferred).
+- M5 fan chat with AI moderation (pending).
 - Required AI features.
 
 ## P1 - High Priority
@@ -821,7 +833,7 @@ Commit message:
 - [ ] Reconnection working.
 - [ ] Predictions working.
 - [ ] Leaderboard working.
-- Deferred optional feature - fan chat.
+- [ ] M5 persistent, rate-limited and moderated fan chat.
 - [ ] AI features working.
 - [ ] Responsive design verified.
 - [ ] Security reviewed.

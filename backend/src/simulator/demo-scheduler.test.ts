@@ -14,7 +14,9 @@ import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import app from '../app.js'
 import { connectDB } from '../config/db.js'
-import { env } from '../config/env.js'
+import { aiConfig, env } from '../config/env.js'
+import { generateText } from '../services/ai/ai.service.js'
+import * as provider from '../services/ai/gemini.js'
 import { Match } from '../models/match.model.js'
 import { BallEvent } from '../models/ball-event.model.js'
 import { Player } from '../models/player.model.js'
@@ -250,6 +252,35 @@ function nativeClient(query = 'matchId=demo&since=0', options: ClientOptions = {
   ws.on('message', data => frames.push(JSON.parse(data.toString())))
   return { ws, frames }
 }
+
+it('commits and broadcasts while AI is stalled and after provider failure', async () => {
+  const engine = new MatchPersistenceService()
+  const { matchId } = await ensureDemo(engine, 2500)
+  const sim = new MatchSimulator(engine, { next: () => 0.4 }, event => native.publish(event), undefined, 2500)
+  const { ws, frames } = nativeClient()
+  const original = { ...aiConfig }
+  let release!: () => void
+  const stalled = new Promise<'PROVIDER'>(resolve => { release = () => resolve('PROVIDER') })
+  const mock = vi.spyOn(provider, 'generate').mockReturnValue(stalled)
+  try {
+    await once(ws, 'open')
+    Object.assign(aiConfig, { AI_ENABLED: true, error: undefined, AI_TIMEOUT_MS: 5000 })
+    const ai = generateText({ feature: 'commentary', prompt: 'fixture' })
+    expect(mock).toHaveBeenCalledTimes(1)
+    await sim.runOneDelivery(matchId)
+    await vi.waitFor(() => expect(frames.map(frame => frame.seq)).toEqual([1]))
+    release()
+    expect(await ai).toEqual({ ok: false, error: 'PROVIDER' })
+    await sim.runOneDelivery(matchId)
+    await vi.waitFor(() => expect(frames.map(frame => frame.seq)).toEqual([1, 2]))
+    expect(await stream.highWater('demo')).toBe(2)
+  } finally {
+    release()
+    mock.mockRestore()
+    Object.assign(aiConfig, original)
+    ws.terminate()
+  }
+})
 
 it('replays through a fixed cursor, buffers racing commits, deduplicates and resumes live', async () => {
   const persistence = new MatchPersistenceService()

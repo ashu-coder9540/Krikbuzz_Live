@@ -19,6 +19,27 @@ const mongoUriSchema = z
     'Must be a MongoDB URI',
   )
 
+// Invalid optional AI settings must not prevent the cricket server starting.
+const aiSchema = z.object({
+  AI_ENABLED: z.enum(['true', 'false']).default('false').transform(v => v === 'true'),
+  GEMINI_MODEL: z.string().trim().max(80).regex(/^gemini-[a-z0-9.-]+$/).default('gemini-3.1-flash-lite'),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(5000),
+  AI_MAX_CONCURRENT_REQUESTS: z.coerce.number().int().min(1).max(20).default(3),
+})
+
+export function parseAiConfig(source: NodeJS.ProcessEnv) {
+  const parsed = aiSchema.safeParse(source)
+  if (!parsed.success) {
+    return { ...aiSchema.parse({}), error: 'Invalid AI settings: ' +
+      parsed.error.issues.map(issue => issue.path[0]).join(', ') }
+  }
+  const error = parsed.data.AI_ENABLED && !source.GEMINI_API_KEY?.trim()
+    ? 'AI_ENABLED requires GEMINI_API_KEY' : undefined
+  return { ...parsed.data, error }
+}
+
+export const aiConfig = parseAiConfig(process.env)
+
 const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65_535).default(5000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
