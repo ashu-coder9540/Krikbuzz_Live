@@ -127,7 +127,7 @@ async function startServer(): Promise<void> {
   settlementWorker.start()
   commentaryWorker.start()
 
-  httpServer.listen(env.PORT, () => {
+  httpServer.listen(env.PORT, '0.0.0.0', () => {
     console.info(`Krikbuzz Live API listening on port ${env.PORT}`)
     void simulationManager.recoverPersistedMatches()
       .then((count) => {

@@ -488,8 +488,9 @@ Use this backend origin with a Socket.IO client:
 http://localhost:5000
 ```
 
-For production, use the deployed backend HTTPS/WSS origin in
-`SOCKET_ALLOWED_ORIGINS` or `CLIENT_URL`. Wildcard origins are not used.
+For production, set `CLIENT_URL` to the Vercel frontend HTTPS origin without
+a trailing slash. Both socket servers use it unless `SOCKET_ALLOWED_ORIGINS`
+overrides it with a comma-separated list of browser origins.
 ### Socket authentication and authorization (Day 3 Step 9)
 
 Omit `auth.token` to watch public matches anonymously. Signed-in clients
@@ -896,8 +897,8 @@ Project requirements:
 | Backend | Coming Soon |
 | Local simulated demo | [Watch Live](http://localhost:5173/matches/demo) |
 
-Deployment links will be added after successful
-production deployment and testing.
+Follow the [Railway, Vercel and Atlas deployment guide](docs/deployment.md).
+Keep one simulator and use a dedicated production database. Hosted validation is pending.
 
 ## 📸 Screenshots
 

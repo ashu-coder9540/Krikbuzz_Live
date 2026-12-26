@@ -108,7 +108,17 @@ const environmentSchema = z.object({
   ADMIN_PASSWORD: z.string().optional(),
 })
 
-const parsedEnvironment = environmentSchema.safeParse(process.env)
+const parsedEnvironment = environmentSchema.superRefine((config, ctx) => {
+  if (config.NODE_ENV !== 'production') return
+  const origins = config.SOCKET_ALLOWED_ORIGINS?.split(',').map(value => value.trim()) ?? []
+  function checkOrigin(value: string, key: string) {
+    if (!URL.canParse(value) || !value.startsWith('https://') || new URL(value).origin !== value) {
+      ctx.addIssue({ code: 'custom', path: [key], message: 'Expected an HTTPS origin without a path' })
+    }
+  }
+  checkOrigin(config.CLIENT_URL, 'CLIENT_URL')
+  for (const origin of origins) checkOrigin(origin, 'SOCKET_ALLOWED_ORIGINS')
+}).safeParse(process.env)
 
 if (!parsedEnvironment.success) {
   const invalidVariables = [

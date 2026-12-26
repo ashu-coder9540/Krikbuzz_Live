@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import engagementRouter from './routes/engagement.routes.js'
 import cors from 'cors'
 import express from 'express'
@@ -14,6 +15,18 @@ import predictionRouter from './routes/prediction.routes.js'
 import matchRouter from './routes/match.routes.js'
 
 const app = express()
+
+// Railway's public HTTP edge supplies X-Real-IP. Ignore client forwarding chains
+// so both API and auth rate limits use the edge's single validated address.
+if (env.NODE_ENV === 'production' && process.env.RAILWAY_SERVICE_ID) {
+  app.set('trust proxy', 1)
+  app.use((req, _res, next) => {
+    const ip = req.get('x-real-ip')
+    if (ip && isIP(ip)) req.headers['x-forwarded-for'] = ip
+    else delete req.headers['x-forwarded-for']
+    next()
+  })
+}
 
 app.use(helmet())
 app.use(
