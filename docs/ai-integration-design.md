@@ -135,7 +135,7 @@ boundary. Reuse committed event IDs and sequence numbers for correlation.
 | M6(a) commentary | Keep factual simulator commentary for the committed delivery. Never hold a frame waiting for prose. |
 | M6(b) Ask the Match | Answer only from verified stored facts or explicitly report unavailable. Refuse unsupported statistics. |
 | M5 moderation | Block publication if screening fails. Confirmed abuse must return HTTP 422. |
-| G2 innings summary | Optional future feature. |
+| G2 innings summary | Return stored scorecard highlights when AI selection is unavailable. |
 
 Use the [validation report](final-validation-report.md) for current evidence.
 

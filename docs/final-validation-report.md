@@ -1,8 +1,79 @@
 # Krikbuzz Live | India AI Open validation
 
-Local release candidate, 26 December 2026. No deployment or submission
-performed. PASS denotes evidence within the tested environment, not a
-competition score. See [roadmap](roadmap.md) for the progress checklist.
+## Submission audit · 26 December 2026
+
+**Verdict — HOLD for mandatory production checks.** The deployed app is
+demonstrable and the isolated suites passed. Production delivery cadence
+missed the stated target. Hosted AI coverage, the latency bound and formal
+eligibility remain unverified. No submission was made.
+
+Targets were the [Vercel frontend](https://krikbuzz-live-kappa-snowy.vercel.app/),
+[Railway API](https://krikbuzzlive-production-1e9cdee5.up.railway.app/api/health)
+and [GitHub repository](https://github.com/ashu-coder9540/Krikbuzz_Live).
+Public main and the local checkout both reported `99ffb0c` before documentation
+edits. The deployed commit was not independently identified.
+
+| Requirement | Status | Evidence | Remaining issue and next check |
+| --- | --- | --- | --- |
+| Repository visibility | PASS | Unauthenticated GitHub API returned public, created 2026-12-21 08:00:57 UTC (13:30:57 IST). | Retain organizer evidence for eligibility. |
+| Unlock date, tool names and bonus eligibility | NOT TESTED | The supplied contract list and repository requirements were available. The original organizer brief and release timestamp were absent. | Obtain the original brief. Compare its unlock time, exact payload requirements and named tools. Ask uses internal intent matching and verified facts, with no named Gemini function tools. |
+| Credential hygiene | PASS | Pattern scan of tracked files and all reachable blobs and commits across 39 commits in a non-shallow checkout. Matches were test values or documentation placeholders. Both .env files ignored, example secrets blank. Frontend uses two public URL variables. Deployed main bundle referenced Railway and showed no tested secret patterns. | Heuristic scan excludes unreachable objects and external logs. Rotate and revoke immediately if a real secret is later found. No history rewrite performed. |
+| M1 Auth and RBAC | PASS | One new production fan signed up and logged in. Simulation denied with 403. Admin success and guest denial covered locally. | Keep production admin credentials private. |
+| M2 Persistence and rollover | PASS | Live match and advancing cursors, ordered REST replay, two cycle IDs observed. Local restart and rollover tests passed. | Monitor storage and single scheduler ownership. |
+| M2 Three-second cadence | FAIL | Stored creation timestamps for 7258–7373 included multiple gaps over 3 s within one cycle. The gap ending at 7268 was 9,499 ms. | Correlate tick duration, CPU, deployment restarts, Atlas region, transaction latency and retries. Repeat under stable load. Creation times approximate delivery timing. |
+| M3 Replay and fan-out | PASS | 50 native clients, 400 frames, one reconnect, zero observed gaps, duplicates or socket errors. Guest Socket.IO room join succeeded and 13 match events arrived. | Repeat across a reconnect storm in staging. |
+| M3 Every live ball within 1 s | PARTIAL | Local maximum 6.89 ms from commit. Hosted frame timestamps use event creation time. Client clock offset estimates were roughly 6–7 s against database time. | Measure immediately after commit and at receipt with synchronized clocks. Do not infer one-way latency from viewer arrival spread. |
+| M4 Over picks | PASS | One accepted pick, duplicate 409, correct grade, 10 points, rank 1 for that physical match and rank 2 globally when checked. | Ranks change. Local tests cover all nine combinations, illegal first delivery and concurrency. |
+| M5 Chat | PARTIAL | Hosted history 200 and markup rejected with 422 before Gemini. Local mocked tests exercise approval, abuse rejection, outage and 429. | Verify one consenting public post and AI rejection with a test fan. No public chat was published by this audit. |
+| M6(a) Commentary | PARTIAL | All 116 hosted records 7258–7373 had source fallback, including older records rechecked after the batch interval. | Check Railway AI enable flag, model access, quota, safe error categories, pending age and validation rejects. Verify fresh AI lines after processing. Cause undetermined. |
+| M6(b) Ask | PASS | Hosted score question returned a numeric answer. Weather question returned the exact stored-data refusal. Local tests verify facts and cache freshness. | The response alone cannot establish Gemini use or independently reconcile the exact live score. |
+| M7 UI and availability | PARTIAL | Guest HTML and bundle fetched. Hosted HTTPS CORS origin matched and prediction preflight returned 204. Local UI tests cover loading, retries, empty states, mobile menu and login. | No browser available for this audit. Repeat hosted mobile rendering, live scoreboard, keyboard and screen reader checks. Prior local widths below. |
+| G2 optional highlights | PARTIAL | Completed-innings route, scorecard facts and fallback tests exist. | Verify live provider result on a completed innings. |
+
+### Contract checks
+
+Paths below are relative to the Railway origin. For match routes, `:id` was
+`demo` unless otherwise noted. Status codes combine hosted checks above and
+local route tests. Where no official response was supplied, these are observed
+implementation shapes. The [API guide](api.md) describes additional fields.
+
+| Method and path | Access and input | Success and notable errors |
+| --- | --- | --- |
+| GET /api/health | Public | 200 `{"status":"ok"}` |
+| POST /api/auth/signup | Public, `{email,password,name}` | 201 `{token,user}`, role user |
+| POST /api/auth/login | Public, `{email,password}` | 200 `{token,user}`. User has id, name, email, role, createdAt, updatedAt |
+| GET /api/matches | Public | 200 `{success,message,data:{items,pagination}}` |
+| GET /api/matches/:id/balls?since=seq | Public, nonnegative integer exclusive cursor | 200 `{balls:[...]}`, invalid cursor 400. First probe returned 20 ordered balls through 7330 |
+| WS /ws?matchId=id&since=seq | Public WSS, approved browser origin | Upgrade, then `{type:"ball",seq,...}` with increasing integer sequence. Resume after last applied seq |
+| POST /api/matches/:id/predictions | Fan bearer, `{innings,over,bucket}`, 1-based, 0-5 / 6-10 / 11+ | 201 `{success,message,data:{prediction}}`. Invalid 400, duplicate or locked 409. Exact/adjacent/other awards 10/3/0 |
+| GET /api/matches/:id/leaderboard | Public, page and limit | 200 `{success,message,data:{items,totalParticipants,pagination}}`. Competition scope |
+| POST /api/matches/:id/chat | Fan bearer, `{text}` | 201 `{message}`, blocked 422, rate limit 429, moderation unavailable 503 |
+| POST /api/matches/:id/ask | Public, `{question}` | 200 `{answer}`, including unsupported question refusal |
+| POST /api/matches/:id/simulate | Admin bearer, no body required for demo | Demo 200 `{matchId,cycleId,status,automatic}` locally. Guest 401, fan 403. No production admin action |
+
+### Test scope and side effects
+
+- Backend `npm test` passed 266 tests in 14 files on a new loopback replica
+  set. Frontend `npm test` passed 109 in four files. Both typechecks and
+  production builds completed. Frontend lint completed without diagnostics.
+  Backend has no lint script. No failures or skips in 376 tests including load.
+- Backend `npm run test:ws-load` passed locally. It starts its own server,
+  simulates deliveries, mocks AI and drops its own temporary database.
+  It must never target the deployed database. All 1,150 frames arrived with
+  30 replays, zero duplicates or misses, max simulator-to-viewer 50.74 ms
+  and max gap 2,520.14 ms.
+- A separate read-only WSS probe staggered 50 connections over 2.5 seconds,
+  starting after 7328 with head 7330. Each saw 7329–7336. One viewer
+  disconnected for about 3.2 seconds and resumed from its own cursor.
+  The probe ran about 16 seconds. It did not drive the production simulator.
+- The production signup created one ordinary test account, Submission QA,
+  and one over prediction with its resulting ledger entry. Credentials were
+  ephemeral. No cleanup, deletion, credential edits or deployment performed.
+
+## Earlier local validation record
+
+The following sections preserve the previous local baseline and its manual
+checks. The hosted findings above take precedence for submission decisions.
 
 ## Architecture and setup
 
@@ -46,7 +117,7 @@ used `npx --no-install tsc --ignoreConfig --noEmit --module NodeNext --target ES
 Changed-file lint from backend used `../frontend/node_modules/.bin/eslint --config ../frontend/eslint.config.js`
 with changed and newly created TypeScript paths under src and load.
 
-### Final native load test
+### Earlier local native load test
 
 [Harness](../backend/load/native.load.test.ts) ran separately with 50
 loopback clients, a 2500 ms scheduler, commentary processing and simulated
@@ -83,7 +154,7 @@ The optional summary used mocked model selection and factual fallback tests.
 Actual account limits, 24-hour AI coverage and moderation accuracy across
 languages remain unverified. Gemini availability can change.
 
-## Contract and compliance matrix
+## Earlier local contract matrix
 
 [REST payloads](api.md), [WebSocket contracts](socket-api.md),
 [prediction rules](prediction-system-design.md) and
@@ -151,4 +222,4 @@ These distributed features are future work.
   history and ranking. Disable networking and reconnect across a cycle.
 - [ ] Verify two real fan accounts, blocked chat, history pagination, quota
   exhaustion, screen readers and the deployment network before public release.
-- [ ] Deploy and submit only after explicit authorization.
+- [ ] Recheck the hosted blockers above and submit only after owner approval.

@@ -1,6 +1,6 @@
 # 🏏 Krikbuzz Live
 
-**India AI Open 2026 | Completed and deployed**
+**India AI Open 2026 | Deployed project**
 
 [**Open Krikbuzz Live**](https://krikbuzz-live-kappa-snowy.vercel.app/) &nbsp; | &nbsp; [Watch the simulated T20](https://krikbuzz-live-kappa-snowy.vercel.app/matches/demo) &nbsp; | &nbsp; [View the leaderboard](https://krikbuzz-live-kappa-snowy.vercel.app/leaderboard)
 
@@ -18,7 +18,23 @@ the demo running between matches without an external cricket data feed.
 ![Gemini](https://img.shields.io/badge/Gemini_AI-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
 ![Status](https://img.shields.io/badge/Status-Deployed-brightgreen?style=for-the-badge)
 
+[Railway backend](https://krikbuzzlive-production-1e9cdee5.up.railway.app/) · [API health](https://krikbuzzlive-production-1e9cdee5.up.railway.app/api/health) · [Architecture](ARCHITECTURE.md) · [Submission audit](docs/final-validation-report.md)
+
+## Problem statement
+
+Fans joining mid-over or returning after a connection drop need the same score
+and prediction deadline as everyone else. Krikbuzz Live uses one persisted
+delivery history for replay, scoring, predictions and answers. Commentary can
+arrive later without holding up the scoreboard.
+
 ## Try the live demo
+
+**Evaluator access** — Use a private browser window for guest checks. For
+fan actions, register with a test email you control, a public display name
+and a unique password of 8–72 bytes. Log out and sign back in with that
+account. Picks affect real standings and approved messages are public.
+No shared credentials or admin privileges are required. Exercise privileged
+controls only on an isolated local database.
 
 1. **Watch as a guest.** Open [the demo match](https://krikbuzz-live-kappa-snowy.vercel.app/matches/demo).
    Follow the score, commentary and batting and bowling figures as each delivery arrives.
@@ -32,6 +48,25 @@ the demo running between matches without an external cricket data feed.
    The [global leaderboard](https://krikbuzz-live-kappa-snowy.vercel.app/leaderboard) also counts match-winner and next-ball picks.
 5. **Join the conversation.** Signed-in fans can post in the match chat.
    Messages are checked before publication and stored for returning viewers.
+
+## Competition checklist
+
+| Requirement | Evidence and limits |
+| --- | --- |
+| M1 Authentication | PASS. Hosted fan signup, login and denial of admin access. Admin success tested locally. |
+| M2 Always-live demo | PARTIAL. Persistent looping T20 implemented. Hosted delivery gaps exceeded three seconds. |
+| M3 Real time | PARTIAL. 50 hosted clients received ordered frames. The one-second deadline still needs synchronized measurement. |
+| M4 Predictions | PASS. One hosted pick settled for 10 points and appeared on both boards. Duplicate rejected. |
+| M5 Chat | PARTIAL. Hosted history and markup rejection verified. AI moderation and approved publication tested locally. |
+| M6(a) Commentary | PARTIAL. All 116 sampled hosted deliveries used factual fallback. Gemini coverage needs verification. |
+| M6(b) Ask | PASS for score and refusal behavior. Provider use per answer is unverified. |
+| M7 Product quality | PARTIAL. Local responsive and recovery evidence available. Hosted mobile and assistive technology checks remain open. |
+
+**Optional features.** G2 completed-innings highlights are implemented with
+three verified facts and a fallback. Additional features include match-winner
+and next-ball picks, player scorecards, charts and personal prediction history.
+Confirm the official bonus mapping, any required AI tool names and repository
+eligibility against the organizer's original brief before claiming credit.
 
 ## How the live match works
 
@@ -197,7 +232,11 @@ npm ci
 ```
 
 Copy `backend/.env.example` to `backend/.env` and replace placeholders.
-Generate a private JWT secret of at least 32 characters. Remove unused blank database and admin settings from the copied file. Keep local credentials out of Git and browser settings.
+Generate a private JWT secret of at least 32 characters. Remove unused blank
+`MONGODB_TEST_URI` and admin settings from the copy. Keep credentials out of Git.
+Use a dedicated development database name in the Atlas driver URI or a local
+replica set. Grant the app user read/write access to that database and allow
+the development host in Atlas. The demo creates its own squads on first start.
 
 ```env
 PORT=5000
@@ -524,7 +563,8 @@ cd frontend
 npm ci
 ```
 
-Create a `.env` file:
+Copy `frontend/.env.example` to `frontend/.env` if missing. Only public
+settings belong here. The socket override is optional.
 
 ```env
 VITE_API_URL=http://localhost:5000/api
@@ -696,11 +736,11 @@ HttpOnly, Secure, SameSite cookies for production auth.
 
 ### Local release checks
 
-The pre-deployment rerun passed **376 tests** with zero failures or skips.
+The submission audit passed **376 local tests** with zero failures or skips.
 This includes 266 backend tests, 109 frontend tests and one separate native
 WebSocket load test. Both TypeScript checks, both production builds and
-frontend ESLint passed. The [original validation report](docs/final-validation-report.md)
-records the earlier baseline before the additional frontend checks.
+frontend ESLint passed. See the [validation report](docs/final-validation-report.md)
+for hosted results and the earlier baseline.
 
 | Local WebSocket test | Observed result |
 | --- | ---: |
@@ -708,8 +748,8 @@ records the earlier baseline before the additional frontend checks.
 | Deliveries received | 1,150 of 1,150 |
 | Missing or duplicate deliveries | 0 |
 | Replayed deliveries across 10 reconnecting viewers | 30 |
-| Maximum commit-to-client latency for live deliveries | 15.49 ms |
-| Longest gap between committed balls | 2.523 s |
+| Maximum commit-to-client latency for live deliveries | 6.89 ms |
+| Longest gap between committed balls | 2.520 s |
 
 The load test ran on an isolated local replica set with mocked AI responses.
 Public network latency and provider availability can vary.
@@ -782,14 +822,17 @@ This project focuses on practical implementation of:
 - Responsive frontend development.
 - Production deployment.
 
-## 🤖 AI-Assisted Development
+## AI usage log
 
-GitHub Copilot is used as a development assistant for
-planning, code generation, debugging, documentation
-and test creation, subject to the challenge rules.
+| Tool | Recorded use | Verification |
+| --- | --- | --- |
+| GitHub Copilot | The original README records planning, code generation, debugging, documentation and test drafting. | Author to confirm the specific sessions and contributions. |
+| OpenAI Codex | Frontend navigation and branding edits, Vite TypeScript debugging, deployment checks, documentation and submission audit. | Type checks, builds, automated tests, repository scan and bounded production probes. |
+| Google Gemini | Runtime commentary, selection of grounded answers and innings highlights, chat moderation. | Structured validation, stored facts, mocked tests and prior provider samples. See the audit for hosted limitations. |
 
-Generated code is reviewed, tested and understood
-before being committed.
+**Human review pending confirmation.** The project owner requested scoped
+changes and corrected the navbar branding. The owner should verify the
+final diff, AI disclosure and competition-specific declarations before submission.
 
 ## 👨‍💻 Developer
 
